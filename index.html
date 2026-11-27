@@ -42,20 +42,81 @@
             from { opacity: 0; transform: translateY(4px); }
             to { opacity: 1; transform: translateY(0); }
         }
+
+        /* ============================================================== */
+        /* ESTILOS DEDICADOS PARA IMPRESIÓN (CARTA / A4 / GUARDAR PDF)    */
+        /* ============================================================== */
+        @media print {
+            @page {
+                size: auto;
+                margin: 12mm;
+            }
+            body {
+                background-color: #ffffff !important;
+                color: #0f172a !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            /* Ocultar toda la interfaz interactiva */
+            header, nav, main, #toast, #confirmModal, #editModal, .no-print {
+                display: none !important;
+            }
+            /* Mostrar únicamente el área del reporte imprimible a ancho completo */
+            #printPreviewModal {
+                position: static !important;
+                inset: auto !important;
+                display: block !important;
+                background: #ffffff !important;
+                padding: 0 !important;
+                overflow: visible !important;
+                z-index: auto !important;
+            }
+            #printModalWrapper {
+                max-width: 100% !important;
+                width: 100% !important;
+                box-shadow: none !important;
+                border: none !important;
+                border-radius: 0 !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                background: #ffffff !important;
+            }
+            #printableArea {
+                padding: 0 !important;
+                margin: 0 !important;
+                box-shadow: none !important;
+                border: none !important;
+                width: 100% !important;
+            }
+            table {
+                page-break-inside: auto;
+                border-collapse: collapse !important;
+                width: 100% !important;
+            }
+            tr {
+                page-break-inside: avoid;
+                page-break-after: auto;
+            }
+            thead {
+                display: table-header-group;
+            }
+        }
     </style>
 </head>
 <body class="text-slate-800 min-h-screen flex flex-col pb-24 md:pb-6">
 
-    <!-- Notificación Flotante (Toast) en lugar de alert() -->
-    <div id="toast" class="fixed top-4 right-4 left-4 sm:left-auto sm:bottom-6 sm:top-auto z-50 hidden transform transition-all duration-300 translate-y-2 opacity-0">
+    <!-- Notificación Flotante (Toast) -->
+    <div id="toast" class="fixed top-4 right-4 left-4 sm:left-auto sm:bottom-6 sm:top-auto z-50 hidden transform transition-all duration-300 translate-y-2 opacity-0 no-print">
         <div id="toastContent" class="flex items-center gap-3 px-4 py-3.5 rounded-2xl shadow-xl text-white font-medium text-sm">
             <i id="toastIcon" class="fa-solid fa-circle-check text-lg"></i>
             <span id="toastMessage">Mensaje</span>
         </div>
     </div>
 
-    <!-- Modal de Confirmación Personalizado (reemplaza confirm()) -->
-    <div id="confirmModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <!-- Modal de Confirmación Personalizado -->
+    <div id="confirmModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4 no-print">
         <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 fade-in">
             <div class="flex items-center gap-3 mb-3">
                 <div id="modalIconBg" class="w-10 h-10 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
@@ -75,8 +136,8 @@
         </div>
     </div>
 
-    <!-- Modal para Editar Pedido -->
-    <div id="editModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <!-- Modal para Editar Pedido (Soporta Individual y Por Cantidad) -->
+    <div id="editModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4 no-print">
         <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 fade-in">
             <div class="flex justify-between items-center mb-4">
                 <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
@@ -88,8 +149,9 @@
             </div>
             <form id="editOrderForm" class="space-y-4">
                 <input type="hidden" id="editOrderId">
+                <input type="hidden" id="editIsBulk">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Cliente</label>
+                    <label id="editClientLabel" class="block text-xs font-semibold text-slate-600 uppercase mb-1">Cliente / Etiqueta</label>
                     <input type="text" id="editClientName" required list="clientsDatalist"
                         class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm font-medium">
                 </div>
@@ -106,27 +168,49 @@
                             <option value="Domingo">Domingo</option>
                         </select>
                     </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Precio Comida (<span class="currency-label">C$</span>)</label>
+                    <div id="editBulkFoodQtyBox" class="hidden">
+                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Cant. Comidas</label>
+                        <input type="number" id="editFoodQty" min="0" step="1" inputmode="numeric"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none text-sm font-bold">
+                    </div>
+                    <div id="editSinglePriceBox">
+                        <label id="editFoodPriceLabel" class="block text-xs font-semibold text-slate-600 uppercase mb-1">Precio Comida (<span class="currency-label">C$</span>)</label>
                         <input type="number" id="editFoodPrice" step="0.01" min="0" required inputmode="decimal"
                             class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none text-sm font-semibold">
                     </div>
                 </div>
+                <div id="editBulkFoodUnitBox" class="hidden">
+                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Precio Unitario Comida (<span class="currency-label">C$</span>)</label>
+                    <input type="number" id="editFoodUnitPrice" step="0.01" min="0" inputmode="decimal"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none text-sm font-semibold">
+                </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Descripción Comida</label>
+                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Descripción</label>
                     <input type="text" id="editFoodDesc" required
                         class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none text-sm">
                 </div>
-                <div class="bg-blue-50/70 p-3 rounded-xl border border-blue-100">
+                <div class="bg-blue-50/70 p-3 rounded-xl border border-blue-100 space-y-2">
                     <div class="flex items-center justify-between">
                         <label class="flex items-center gap-2 cursor-pointer text-sm font-medium text-slate-700">
                             <input type="checkbox" id="editHasDrink" class="w-4 h-4 text-blue-600 rounded focus:ring-blue-500">
-                            <span>Incluir Refresco</span>
+                            <span>Incluir Refresco(s)</span>
                         </label>
-                        <div class="flex items-center gap-1">
+                        <div id="editSingleDrinkBox" class="flex items-center gap-1">
                             <span class="text-slate-500 text-xs font-semibold currency-label">C$</span>
                             <input type="number" id="editDrinkPrice" step="0.01" min="0" value="0" inputmode="decimal"
                                 class="w-24 px-2.5 py-1.5 rounded-lg border border-slate-300 text-sm font-semibold text-right bg-white">
+                        </div>
+                    </div>
+                    <div id="editBulkDrinkGrid" class="hidden grid-cols-2 gap-2 pt-1">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600">Cant. Frescos</label>
+                            <input type="number" id="editDrinkQty" min="0" step="1" value="0" inputmode="numeric"
+                                class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-sm font-bold bg-white">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600">Precio c/u (<span class="currency-label">C$</span>)</label>
+                            <input type="number" id="editDrinkUnitPrice" step="0.01" min="0" value="25" inputmode="decimal"
+                                class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-sm font-bold bg-white">
                         </div>
                     </div>
                 </div>
@@ -142,23 +226,106 @@
         </div>
     </div>
 
+    <!-- ========================================================================= -->
+    <!-- MODAL DE VISTA PREVIA E IMPRESIÓN DE REPORTES (BONITO PARA IMPRIMIR/PDF)  -->
+    <!-- ========================================================================= -->
+    <div id="printPreviewModal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-xs z-50 hidden overflow-y-auto p-2 sm:p-6">
+        <div id="printModalWrapper" class="max-w-4xl mx-auto bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-2 sm:my-4">
+            
+            <!-- Barra de Controles de Impresión (Se oculta automáticamente al imprimir) -->
+            <div class="no-print bg-slate-900 text-white p-4 sm:px-6 flex flex-col gap-4 border-b border-slate-800">
+                <div class="flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-9 h-9 rounded-xl bg-blue-500/20 border border-blue-400/30 flex items-center justify-center text-blue-300">
+                            <i class="fa-solid fa-print"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-base font-bold leading-tight">Vista Previa de Impresión / PDF</h3>
+                            <p class="text-[11px] text-slate-300">Elige el tipo de reporte y pulsa Imprimir</p>
+                        </div>
+                    </div>
+                    <button onclick="closePrintModal()" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition cursor-pointer" title="Cerrar">
+                        <i class="fa-solid fa-xmark text-lg"></i>
+                    </button>
+                </div>
+
+                <!-- Controles del Reporte -->
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end bg-slate-800/80 p-3 rounded-xl border border-slate-700">
+                    <!-- Tipo de Reporte -->
+                    <div class="sm:col-span-5">
+                        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Tipo de Reporte</label>
+                        <select id="printReportType" onchange="onPrintConfigChange()"
+                            class="w-full px-3 py-2 rounded-lg bg-slate-900 text-white border border-slate-600 text-xs font-semibold outline-none focus:border-blue-400 cursor-pointer">
+                            <option value="friday-summary">1. Cierre Total del Viernes (General por Cliente)</option>
+                            <option value="daily-detail">2. Reporte Detallado de un Día Específico</option>
+                            <option value="weekly-matrix">3. Matriz Semanal Completa (Lun - Vie / Dom)</option>
+                        </select>
+                    </div>
+
+                    <!-- Filtro Dinámico (Alcance de semana o Día específico) -->
+                    <div id="printScopeContainer" class="sm:col-span-4">
+                        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Periodo Semanal</label>
+                        <select id="printWeekScope" onchange="renderPrintableReport()"
+                            class="w-full px-3 py-2 rounded-lg bg-slate-900 text-white border border-slate-600 text-xs font-semibold outline-none focus:border-blue-400 cursor-pointer">
+                            <option value="lun-vie">Lunes a Viernes (Cobro Viernes)</option>
+                            <option value="all">Toda la Semana (Lunes a Domingo)</option>
+                        </select>
+                    </div>
+
+                    <div id="printDayContainer" class="sm:col-span-4 hidden">
+                        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Seleccionar Día</label>
+                        <select id="printSpecificDay" onchange="renderPrintableReport()"
+                            class="w-full px-3 py-2 rounded-lg bg-slate-900 text-white border border-slate-600 text-xs font-semibold outline-none focus:border-blue-400 cursor-pointer">
+                            <option value="Lunes">Lunes</option>
+                            <option value="Martes">Martes</option>
+                            <option value="Miércoles">Miércoles</option>
+                            <option value="Jueves">Jueves</option>
+                            <option value="Viernes">Viernes</option>
+                            <option value="Sábado">Sábado</option>
+                            <option value="Domingo">Domingo</option>
+                        </select>
+                    </div>
+
+                    <!-- Botón Ejecutar Impresión -->
+                    <div class="sm:col-span-3">
+                        <button onclick="triggerWindowPrint()"
+                            class="w-full py-2 px-4 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold text-xs shadow-md transition flex items-center justify-center gap-2 cursor-pointer">
+                            <i class="fa-solid fa-print text-sm"></i>
+                            <span>Imprimir / PDF</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- HOJA IMPRIMIBLE (DISEÑO EJECUTIVO LIMPIO) -->
+            <div id="printableArea" class="p-6 sm:p-10 bg-white text-slate-900">
+                <!-- Se genera dinámicamente según el reporte seleccionado -->
+            </div>
+        </div>
+    </div>
+
     <!-- Encabezado Superior Compacto y Responsivo -->
-    <header class="bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white shadow-md sticky top-0 z-30 pt-[env(safe-area-inset-top)]">
+    <header class="bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white shadow-md sticky top-0 z-30 pt-[env(safe-area-inset-top)] no-print">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
-            <div class="flex items-center justify-between gap-3">
-                <div class="flex items-center gap-3">
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-3 min-w-0">
                     <div class="w-10 h-10 rounded-2xl bg-blue-500/20 border border-blue-400/30 flex items-center justify-center text-blue-300 shadow-inner shrink-0">
                         <i class="fa-solid fa-utensils text-lg"></i>
                     </div>
-                    <div>
-                        <h1 class="text-lg sm:text-xl font-bold tracking-tight leading-tight">Comidas a Crédito</h1>
-                        <p id="headerDateSubtitle" class="text-[11px] sm:text-xs text-blue-200/80">Cargando fecha...</p>
+                    <div class="min-w-0">
+                        <h1 id="headerBusinessTitle" class="text-base sm:text-xl font-bold tracking-tight leading-tight truncate">Comidas a Crédito</h1>
+                        <p id="headerDateSubtitle" class="text-[11px] sm:text-xs text-blue-200/80 truncate">Cargando fecha...</p>
                     </div>
                 </div>
 
-                <!-- Indicador rápido de Cobro Viernes y Selector de Moneda -->
-                <div class="flex items-center gap-2">
-                    <div class="hidden sm:flex items-center gap-2 bg-emerald-500/15 border border-emerald-400/30 px-3 py-1.5 rounded-xl">
+                <!-- Botón Rápido Imprimir + Indicador Viernes + Selector de Moneda -->
+                <div class="flex items-center gap-2 shrink-0">
+                    <button onclick="openPrintModal('friday-summary')" title="Imprimir Reporte"
+                        class="bg-white/10 hover:bg-white/20 text-white px-3 py-2 rounded-xl border border-white/15 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-print text-blue-300"></i>
+                        <span class="hidden sm:inline">Imprimir</span>
+                    </button>
+                    <div class="hidden md:flex items-center gap-2 bg-emerald-500/15 border border-emerald-400/30 px-3 py-1.5 rounded-xl">
                         <span class="text-[11px] text-emerald-200 font-medium">Cobro Viernes:</span>
                         <span id="headerFridayTotal" class="text-sm font-extrabold text-emerald-300">C$0.00</span>
                     </div>
@@ -176,7 +343,7 @@
     </header>
 
     <!-- Barra de Navegación Superior (Escritorio / Tablet) -->
-    <nav class="hidden md:block bg-white border-b border-slate-200 sticky top-[68px] z-20 shadow-2xs">
+    <nav class="hidden md:block bg-white border-b border-slate-200 sticky top-[68px] z-20 shadow-2xs no-print">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-4">
             <div class="flex items-center gap-2">
                 <button onclick="switchMainTab('today')" id="deskTabToday"
@@ -196,15 +363,19 @@
                 </button>
                 <button onclick="switchMainTab('backup')" id="deskTabBackup"
                     class="text-slate-600 hover:bg-slate-100 px-4 py-2 rounded-xl border border-transparent text-sm font-medium transition flex items-center gap-2 cursor-pointer">
-                    <i class="fa-solid fa-shield-halved text-amber-600"></i>
-                    <span>Respaldo</span>
+                    <i class="fa-solid fa-sliders text-amber-600"></i>
+                    <span>Ajustes y Respaldo</span>
                 </button>
             </div>
 
             <div class="flex items-center gap-2">
+                <button onclick="openPrintModal('friday-summary')" class="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer">
+                    <i class="fa-solid fa-print"></i>
+                    <span>Imprimir Reporte</span>
+                </button>
                 <button onclick="exportSummaryText()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer">
                     <i class="fa-solid fa-copy"></i>
-                    <span>Copiar Reporte General</span>
+                    <span>Copiar WhatsApp</span>
                 </button>
                 <button onclick="confirmNewWeek()" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer">
                     <i class="fa-solid fa-rotate-right"></i>
@@ -215,7 +386,7 @@
     </nav>
 
     <!-- Barra de Navegación Inferior Fija (Estilo App iPhone / Móvil) -->
-    <nav class="md:hidden fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur-md border-t border-slate-200 z-40 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_12px_rgba(0,0,0,0.05)]">
+    <nav class="md:hidden fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur-md border-t border-slate-200 z-40 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_12px_rgba(0,0,0,0.05)] no-print">
         <div class="grid grid-cols-4 h-16">
             <button onclick="switchMainTab('today')" id="mobTabToday"
                 class="nav-tab-active flex flex-col items-center justify-center gap-1 text-[11px] transition cursor-pointer">
@@ -234,14 +405,14 @@
             </button>
             <button onclick="switchMainTab('backup')" id="mobTabBackup"
                 class="text-slate-500 flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition cursor-pointer">
-                <i class="fa-solid fa-shield-halved text-lg"></i>
-                <span>Respaldo</span>
+                <i class="fa-solid fa-sliders text-lg"></i>
+                <span>Ajustes</span>
             </button>
         </div>
     </nav>
 
     <!-- CONTENIDO PRINCIPAL -->
-    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5">
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 no-print">
 
         <!-- ===================================================================== -->
         <!-- PESTAÑA 1 (PRINCIPAL POR DEFECTO): HOY Y SALDOS                       -->
@@ -252,56 +423,82 @@
             <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/90 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div class="flex items-center gap-3.5">
                     <div class="w-12 h-12 rounded-2xl bg-blue-600 text-white flex flex-col items-center justify-center shadow-sm shrink-0">
-                        <span id="todayBadgeShort" class="text-[10px] font-bold uppercase tracking-wider opacity-85">JUE</span>
-                        <span id="todayBadgeNum" class="text-lg font-extrabold leading-none mt-0.5">26</span>
+                        <span id="todayBadgeShort" class="text-[10px] font-bold uppercase tracking-wider opacity-85">VIE</span>
+                        <span id="todayBadgeNum" class="text-lg font-extrabold leading-none mt-0.5">27</span>
                     </div>
                     <div>
                         <div class="flex items-center gap-2">
-                            <h2 id="todayBannerTitle" class="text-base sm:text-lg font-extrabold text-slate-900">Pedido de Hoy: Jueves</h2>
+                            <h2 id="todayBannerTitle" class="text-base sm:text-lg font-extrabold text-slate-900">Pedido de Hoy: Viernes</h2>
                             <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700">Activo</span>
                         </div>
-                        <p id="todayBannerFullDate" class="text-xs text-slate-500 capitalize">Jueves, 26 de noviembre de 2026</p>
+                        <p id="todayBannerFullDate" class="text-xs text-slate-500 capitalize">Viernes, 27 de noviembre de 2026</p>
                     </div>
                 </div>
 
-                <!-- Mini Resumen Rápido -->
-                <div class="grid grid-cols-2 gap-3 sm:flex sm:items-center sm:gap-4 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
-                    <div class="bg-blue-50/80 border border-blue-100 px-3.5 py-2 rounded-xl">
+                <!-- Mini Resumen Rápido + Botón Imprimir Día -->
+                <div class="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+                    <div class="bg-blue-50/80 border border-blue-100 px-3.5 py-2 rounded-xl flex-1 sm:flex-initial">
                         <span class="block text-[10px] uppercase font-bold text-blue-600">Anotado Hoy</span>
                         <span id="todayTabDayTotal" class="text-base sm:text-lg font-extrabold text-slate-900">C$0.00</span>
                     </div>
-                    <div class="bg-emerald-50/80 border border-emerald-100 px-3.5 py-2 rounded-xl">
+                    <div class="bg-emerald-50/80 border border-emerald-100 px-3.5 py-2 rounded-xl flex-1 sm:flex-initial">
                         <span class="block text-[10px] uppercase font-bold text-emerald-700">Acumulado Viernes</span>
                         <span id="todayTabFridayTotal" class="text-base sm:text-lg font-extrabold text-emerald-600">C$0.00</span>
                     </div>
+                    <button onclick="openPrintModal('daily-detail', document.getElementById('orderDay').value)" title="Imprimir pedidos de este día"
+                        class="w-11 h-11 rounded-xl bg-slate-100 hover:bg-blue-100 text-slate-700 hover:text-blue-700 border border-slate-200 flex items-center justify-center transition cursor-pointer shrink-0">
+                        <i class="fa-solid fa-print text-base"></i>
+                    </button>
                 </div>
             </div>
 
-            <!-- Grid Principal de 2 Columnas: Izquierda (Formulario Rápido) | Derecha (Pedidos de Hoy + Saldos Pendientes) -->
+            <!-- Grid Principal de 2 Columnas: Izquierda (Formularios: Individual + Rápido por Cantidad) | Derecha (Pedidos de Hoy + Saldos) -->
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
-                <!-- COLUMNA IZQUIERDA: Formulario Rápido para Levantar Pedido de Hoy -->
-                <div class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5 sm:p-6">
-                    <div class="flex items-center justify-between mb-4">
+                <!-- COLUMNA IZQUIERDA: Levantamiento de Pedidos -->
+                <div class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5 sm:p-6 space-y-4">
+                    
+                    <!-- Encabezado y Selector de Día Compartido -->
+                    <div class="flex items-center justify-between gap-2">
                         <h3 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
                             <span class="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center text-sm shadow-xs">
                                 <i class="fa-solid fa-plus"></i>
                             </span>
                             Levantar Pedido
                         </h3>
-                        <!-- Selector compacto de día por si se anota otro día -->
-                        <select id="orderDay" onchange="onFormDayChange()"
-                            class="text-xs font-bold px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer">
-                            <option value="Lunes">Lunes</option>
-                            <option value="Martes">Martes</option>
-                            <option value="Miércoles">Miércoles</option>
-                            <option value="Jueves">Jueves</option>
-                            <option value="Viernes">Viernes</option>
-                            <option value="Sábado">Sábado</option>
-                            <option value="Domingo">Domingo</option>
-                        </select>
+                        <!-- Selector compacto de día (Hoy, Ayer o cualquier día) -->
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-[11px] font-semibold text-slate-400 hidden sm:inline">Día:</span>
+                            <select id="orderDay" onchange="onFormDayChange()"
+                                class="text-xs font-bold px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer">
+                                <option value="Lunes">Lunes</option>
+                                <option value="Martes">Martes</option>
+                                <option value="Miércoles">Miércoles</option>
+                                <option value="Jueves">Jueves</option>
+                                <option value="Viernes">Viernes</option>
+                                <option value="Sábado">Sábado</option>
+                                <option value="Domingo">Domingo</option>
+                            </select>
+                        </div>
                     </div>
 
+                    <!-- Switch de Modo: Por Cliente vs Pedido Rápido por Cantidad -->
+                    <div class="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl border border-slate-200/70">
+                        <button type="button" id="modeSingleBtn" onclick="switchOrderMode('single')"
+                            class="py-2 px-3 rounded-lg bg-white text-blue-700 font-bold text-xs shadow-2xs transition flex items-center justify-center gap-1.5 cursor-pointer">
+                            <i class="fa-solid fa-user"></i>
+                            <span>Por Cliente</span>
+                        </button>
+                        <button type="button" id="modeBulkBtn" onclick="switchOrderMode('bulk')"
+                            class="py-2 px-3 rounded-lg text-slate-600 hover:text-slate-900 font-semibold text-xs transition flex items-center justify-center gap-1.5 cursor-pointer">
+                            <i class="fa-solid fa-layer-group text-amber-600"></i>
+                            <span>Rápido (Cantidad)</span>
+                        </button>
+                    </div>
+
+                    <!-- ========================================================= -->
+                    <!-- MODO A: PEDIDO INDIVIDUAL POR CLIENTE                     -->
+                    <!-- ========================================================= -->
                     <form id="orderForm" class="space-y-4">
                         <!-- Nombre del Cliente con Autocompletado -->
                         <div>
@@ -384,6 +581,120 @@
                             <span>Guardar Pedido</span>
                         </button>
                     </form>
+
+                    <!-- ========================================================= -->
+                    <!-- MODO B: PEDIDO RÁPIDO POR CANTIDAD (SIN NOMBRES)          -->
+                    <!-- ========================================================= -->
+                    <form id="bulkOrderForm" class="hidden space-y-4">
+                        <div class="bg-amber-50 border border-amber-200/80 rounded-xl p-3 flex items-start gap-2.5">
+                            <i class="fa-solid fa-bolt text-amber-600 mt-0.5"></i>
+                            <p class="text-xs text-amber-900 leading-relaxed">
+                                Anota cantidades globales sin detallar nombres (ej. <strong>5 comidas</strong> y <strong>10 frescos</strong>). Se sumará directo al total del día y al cierre del viernes.
+                            </p>
+                        </div>
+
+                        <!-- Bloque Comidas por Cantidad -->
+                        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-extrabold uppercase tracking-wide text-slate-700 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-bowl-food text-blue-600"></i> Comidas / Platos
+                                </span>
+                                <span id="bulkFoodSubtotalBadge" class="text-xs font-bold text-blue-700 bg-blue-100/80 px-2 py-0.5 rounded-md">
+                                    C$0.00
+                                </span>
+                            </div>
+                            <div class="grid grid-cols-12 gap-2.5 items-center">
+                                <div class="col-span-6">
+                                    <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Cantidad</label>
+                                    <div class="flex items-center">
+                                        <button type="button" onclick="adjustBulkQty('bulkFoodQty', -1)"
+                                            class="w-10 h-10 rounded-l-xl bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-extrabold text-base flex items-center justify-center cursor-pointer">
+                                            -
+                                        </button>
+                                        <input type="number" id="bulkFoodQty" min="0" step="1" value="5" inputmode="numeric"
+                                            class="w-full h-10 border-y border-slate-300 text-center text-base font-extrabold text-slate-900 bg-white outline-none">
+                                        <button type="button" onclick="adjustBulkQty('bulkFoodQty', 1)"
+                                            class="w-10 h-10 rounded-r-xl bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-extrabold text-base flex items-center justify-center cursor-pointer">
+                                            +
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="col-span-6">
+                                    <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Precio c/u</label>
+                                    <div class="relative">
+                                        <span class="currency-label absolute inset-y-0 left-0 pl-2.5 flex items-center text-slate-500 font-bold text-xs">C$</span>
+                                        <input type="number" id="bulkFoodUnitPrice" step="0.01" min="0" value="100" inputmode="decimal"
+                                            class="w-full h-10 pl-8 pr-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none text-sm font-extrabold text-right bg-white text-slate-900">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Bloque Frescos por Cantidad -->
+                        <div class="bg-sky-50/80 border border-sky-200 rounded-xl p-3.5 space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-extrabold uppercase tracking-wide text-sky-900 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-glass-water text-sky-600"></i> Frescos / Refrescos
+                                </span>
+                                <span id="bulkDrinkSubtotalBadge" class="text-xs font-bold text-sky-700 bg-sky-100 px-2 py-0.5 rounded-md">
+                                    C$0.00
+                                </span>
+                            </div>
+                            <div class="grid grid-cols-12 gap-2.5 items-center">
+                                <div class="col-span-6">
+                                    <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Cantidad</label>
+                                    <div class="flex items-center">
+                                        <button type="button" onclick="adjustBulkQty('bulkDrinkQty', -1)"
+                                            class="w-10 h-10 rounded-l-xl bg-white border border-sky-300 hover:bg-sky-100 text-slate-700 font-extrabold text-base flex items-center justify-center cursor-pointer">
+                                            -
+                                        </button>
+                                        <input type="number" id="bulkDrinkQty" min="0" step="1" value="10" inputmode="numeric"
+                                            class="w-full h-10 border-y border-sky-300 text-center text-base font-extrabold text-slate-900 bg-white outline-none">
+                                        <button type="button" onclick="adjustBulkQty('bulkDrinkQty', 1)"
+                                            class="w-10 h-10 rounded-r-xl bg-white border border-sky-300 hover:bg-sky-100 text-slate-700 font-extrabold text-base flex items-center justify-center cursor-pointer">
+                                            +
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="col-span-6">
+                                    <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Precio c/u</label>
+                                    <div class="relative">
+                                        <span class="currency-label absolute inset-y-0 left-0 pl-2.5 flex items-center text-slate-500 font-bold text-xs">C$</span>
+                                        <input type="number" id="bulkDrinkUnitPrice" step="0.01" min="0" value="25" inputmode="decimal"
+                                            class="w-full h-10 pl-8 pr-2.5 rounded-xl border border-sky-300 focus:ring-2 focus:ring-sky-500 outline-none text-sm font-extrabold text-right bg-white text-slate-900">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Etiqueta / Nota Opcional -->
+                        <div>
+                            <label for="bulkGroupLabel" class="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1.5">
+                                Nota o Grupo (Opcional)
+                            </label>
+                            <input type="text" id="bulkGroupLabel"
+                                placeholder="Ej. Fábrica Turno 1 (o dejar vacío: Sin Nombre)"
+                                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none text-sm transition">
+                        </div>
+
+                        <!-- Total en Vivo del Pedido Rápido -->
+                        <div class="bg-slate-900 text-white rounded-xl p-4 flex items-center justify-between shadow-inner">
+                            <div>
+                                <span class="text-[11px] text-amber-300 block uppercase tracking-wider font-bold">Total Pedido Rápido</span>
+                                <span id="bulkBreakdownText" class="text-xs text-slate-300">5 comidas + 10 frescos</span>
+                            </div>
+                            <div class="text-right">
+                                <span id="bulkLiveTotal" class="text-2xl font-extrabold text-emerald-400">C$750.00</span>
+                            </div>
+                        </div>
+
+                        <!-- Botón Guardar Pedido Rápido -->
+                        <button type="submit"
+                            class="w-full py-3.5 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 active:scale-[0.99] text-white font-bold text-base sm:text-sm shadow-md shadow-amber-600/25 transition flex items-center justify-center gap-2 cursor-pointer">
+                            <i class="fa-solid fa-bolt text-base"></i>
+                            <span>Agregar Pedido Rápido</span>
+                        </button>
+                    </form>
                 </div>
 
                 <!-- COLUMNA DERECHA: (A) Pedidos Levantados Hoy + (B) Saldo Pendiente Acumulado por Cliente -->
@@ -397,11 +708,13 @@
                                     <i class="fa-solid fa-clipboard-check text-blue-600"></i>
                                     <span>Pedidos levantados hoy</span>
                                 </h3>
-                                <p class="text-xs text-slate-500">Edita o elimina rápido si hubo algún error al anotar.</p>
+                                <p id="todayItemsSummarySubtitle" class="text-xs text-slate-500">0 comidas • 0 frescos anotados en este día.</p>
                             </div>
-                            <span id="todayOrdersCountBadge" class="px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-xs font-bold">
-                                0 pedidos
-                            </span>
+                            <div class="flex items-center gap-2">
+                                <span id="todayOrdersCountBadge" class="px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-xs font-bold">
+                                    0 registros
+                                </span>
+                            </div>
                         </div>
 
                         <div id="todayQuickOrdersList" class="space-y-2.5 max-h-72 overflow-y-auto pr-1">
@@ -409,20 +722,26 @@
                         </div>
                     </div>
 
-                    <!-- BLOQUE B: Saldo Pendiente Acumulado por Cliente (Cobro del Viernes) -->
+                    <!-- BLOQUE B: Saldo Pendiente Acumulado por Cliente / Grupo (Cobro del Viernes) -->
                     <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5">
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
                             <div>
                                 <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
                                     <i class="fa-solid fa-wallet text-emerald-600"></i>
-                                    <span>Saldo Pendiente por Cliente (Viernes)</span>
+                                    <span>Saldo Pendiente (Cobro del Viernes)</span>
                                 </h3>
-                                <p class="text-xs text-slate-500">Suma automática acumulada de comidas y refrescos hasta hoy.</p>
+                                <p class="text-xs text-slate-500">Suma automática de clientes individuales y pedidos rápidos sin nombre.</p>
                             </div>
-                            <button onclick="switchMainTab('friday')" class="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 self-start sm:self-auto cursor-pointer">
-                                <span>Ver detalle completo</span>
-                                <i class="fa-solid fa-arrow-right"></i>
-                            </button>
+                            <div class="flex items-center gap-3 self-start sm:self-auto">
+                                <button onclick="openPrintModal('friday-summary')" class="text-xs font-bold text-slate-700 hover:text-blue-700 bg-slate-100 hover:bg-blue-50 px-2.5 py-1.5 rounded-lg border border-slate-200 flex items-center gap-1 cursor-pointer">
+                                    <i class="fa-solid fa-print"></i>
+                                    <span>Imprimir</span>
+                                </button>
+                                <button onclick="switchMainTab('friday')" class="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer">
+                                    <span>Ver detalle</span>
+                                    <i class="fa-solid fa-arrow-right"></i>
+                                </button>
+                            </div>
                         </div>
 
                         <div id="todayQuickBalancesList" class="space-y-3">
@@ -455,7 +774,7 @@
                     <div>
                         <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Total General (7 Días)</p>
                         <p id="kpiWeekTotal" class="text-2xl sm:text-3xl font-extrabold text-slate-800 mt-1">C$0.00</p>
-                        <p id="kpiOrdersCount" class="text-xs text-slate-500 mt-1">0 pedidos registrados</p>
+                        <p id="kpiOrdersCount" class="text-xs text-slate-500 mt-1">0 platos • 0 frescos</p>
                     </div>
                     <div class="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl">
                         <i class="fa-solid fa-receipt"></i>
@@ -470,7 +789,7 @@
                             <span class="text-xs text-slate-400">/</span>
                             <span id="kpiDrinkTotal" class="text-lg font-bold text-sky-600">C$0.00</span>
                         </div>
-                        <p class="text-xs text-slate-500 mt-1">Desglose de consumo</p>
+                        <p id="kpiItemsCountText" class="text-xs text-slate-500 mt-1">0 comidas / 0 frescos</p>
                     </div>
                     <div class="w-12 h-12 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center text-xl">
                         <i class="fa-solid fa-bottle-water"></i>
@@ -479,9 +798,9 @@
 
                 <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex items-center justify-between">
                     <div>
-                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Clientes con Saldo</p>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Cuentas Activas</p>
                         <p id="kpiClientsCount" class="text-2xl sm:text-3xl font-extrabold text-indigo-600 mt-1">0</p>
-                        <p class="text-xs text-slate-500 mt-1">Pendientes por liquidar</p>
+                        <p class="text-xs text-slate-500 mt-1">Clientes / grupos por cobrar</p>
                     </div>
                     <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-xl">
                         <i class="fa-solid fa-users"></i>
@@ -489,12 +808,12 @@
                 </div>
             </div>
 
-            <!-- Panel Detallado por Cliente -->
+            <!-- Panel Detallado por Cliente / Cuenta -->
             <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5 sm:p-6 space-y-5">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
                     <div>
-                        <h3 class="text-lg font-bold text-slate-900">Cuenta Semanal Detallada por Cliente</h3>
-                        <p class="text-xs text-slate-500">Suma automática de comidas y refrescos para cobrar el viernes.</p>
+                        <h3 class="text-lg font-bold text-slate-900">Cuenta Semanal Detallada</h3>
+                        <p class="text-xs text-slate-500">Suma automática de comidas y refrescos por cliente y pedidos generales.</p>
                     </div>
 
                     <div class="flex flex-wrap items-center gap-2">
@@ -508,9 +827,13 @@
                                 Toda la semana
                             </button>
                         </div>
+                        <button onclick="openPrintModal('friday-summary')" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-2xs cursor-pointer">
+                            <i class="fa-solid fa-print text-blue-300"></i>
+                            <span>Imprimir Totales</span>
+                        </button>
                         <button onclick="exportSummaryText()" class="px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer">
                             <i class="fa-solid fa-copy"></i>
-                            <span>Copiar Reporte</span>
+                            <span>Copiar</span>
                         </button>
                     </div>
                 </div>
@@ -521,7 +844,7 @@
                         <i class="fa-solid fa-magnifying-glass text-sm"></i>
                     </span>
                     <input type="text" id="searchClientInput" oninput="renderAll()"
-                        placeholder="Buscar cliente por nombre..."
+                        placeholder="Buscar cliente o grupo..."
                         class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none text-sm transition">
                 </div>
 
@@ -537,13 +860,20 @@
         <!-- ===================================================================== -->
         <section id="tabHistory" class="hidden space-y-5 fade-in">
             <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5 sm:p-6 space-y-5">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                         <h3 class="text-lg font-bold text-slate-900">Historial de Pedidos por Día</h3>
-                        <p class="text-xs text-slate-500">Consulta, edita o elimina pedidos de cualquier día de la semana.</p>
+                        <p class="text-xs text-slate-500">Consulta, edita, elimina o imprime los pedidos de cualquier día.</p>
                     </div>
-                    <div id="dayTotalBadge" class="px-3.5 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-sm font-bold self-start sm:self-auto">
-                        Total del día: C$0.00
+                    <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                        <div id="dayTotalBadge" class="px-3.5 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-sm font-bold">
+                            Total del día: C$0.00
+                        </div>
+                        <button onclick="openPrintModal('daily-detail', selectedHistoryDay)"
+                            class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer">
+                            <i class="fa-solid fa-print text-blue-300"></i>
+                            <span>Imprimir Día</span>
+                        </button>
                     </div>
                 </div>
 
@@ -560,10 +890,51 @@
         </section>
 
         <!-- ===================================================================== -->
-        <!-- PESTAÑA 4: RESPALDO Y CONFIGURACIÓN (SEGURIDAD EN IPHONE)             -->
+        <!-- PESTAÑA 4: AJUSTES, PRECIOS BASE Y RESPALDO                           -->
         <!-- ===================================================================== -->
         <section id="tabBackup" class="hidden space-y-6 fade-in">
             <div class="max-w-2xl mx-auto space-y-6">
+                
+                <!-- Configuración de la Comidería y Precios Predeterminados -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5 sm:p-6 space-y-4">
+                    <div class="flex items-start gap-3.5">
+                        <div class="w-11 h-11 rounded-2xl bg-blue-100 text-blue-600 flex items-center justify-center text-xl shrink-0">
+                            <i class="fa-solid fa-store"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-bold text-slate-900">Datos del Negocio y Precios Base</h3>
+                            <p class="text-xs text-slate-500 mt-0.5">
+                                Personaliza el nombre que aparecerá en el encabezado de los reportes impresos y los precios sugeridos.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="space-y-3 pt-1">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Nombre de la Comidería / Negocio</label>
+                            <input type="text" id="settingsBusinessName" placeholder="Ej. Comidería Doña María"
+                                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none text-sm font-semibold">
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Precio Base Comida (<span class="currency-label">C$</span>)</label>
+                                <input type="number" id="settingsDefaultFoodPrice" step="0.01" min="0" value="100" inputmode="decimal"
+                                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none text-sm font-bold">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Precio Base Fresco (<span class="currency-label">C$</span>)</label>
+                                <input type="number" id="settingsDefaultDrinkPrice" step="0.01" min="0" value="25" inputmode="decimal"
+                                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none text-sm font-bold">
+                            </div>
+                        </div>
+                        <button onclick="saveBusinessSettings()"
+                            class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition flex items-center justify-center gap-2 cursor-pointer">
+                            <i class="fa-solid fa-floppy-disk"></i>
+                            <span>Guardar Configuración</span>
+                        </button>
+                    </div>
+                </div>
+
                 <!-- Exportar / Copiar Respaldo -->
                 <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5 sm:p-6 space-y-4">
                     <div class="flex items-start gap-3.5">
@@ -643,6 +1014,8 @@
         // ==========================================
         const STORAGE_KEY = 'credit_food_orders_v1';
         const DEFAULT_DRINK_KEY = 'credit_food_default_drink_v1';
+        const DEFAULT_FOOD_KEY = 'credit_food_default_food_v1';
+        const BUSINESS_NAME_KEY = 'credit_food_business_name_v1';
         const CURRENCY_KEY = 'credit_food_currency_v1';
 
         const DAYS_ORDER = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
@@ -650,12 +1023,17 @@
 
         let orders = [];
         let currencySymbol = 'C$';
+        let businessName = 'Comidas a Crédito';
+        let defaultFoodPrice = 100;
+        let defaultDrinkPrice = 25;
+
         let selectedHistoryDay = getTodayDayName();
         let weekScope = 'lun-vie'; // 'lun-vie' | 'all'
         let currentMainTab = 'today'; // 'today' | 'friday' | 'history' | 'backup'
+        let currentOrderMode = 'single'; // 'single' | 'bulk'
 
         // ==========================================
-        // UTILIDADES DE FECHA Y FORMATO
+        // UTILIDADES DE FECHA, MIGRACIÓN Y FORMATO
         // ==========================================
         function getTodayDayName() {
             const jsDay = new Date().getDay();
@@ -663,18 +1041,23 @@
             return map[jsDay] || 'Lunes';
         }
 
-        function updateHeaderAndTodayBanner() {
+        function getFormattedTodayFull() {
             const now = new Date();
-            const dayName = getTodayDayName();
-            const dayNum = now.getDate();
-
-            const fullDateStr = now.toLocaleDateString('es-NI', {
+            return now.toLocaleDateString('es-NI', {
                 weekday: 'long',
                 day: 'numeric',
                 month: 'long',
                 year: 'numeric'
             });
+        }
 
+        function updateHeaderAndTodayBanner() {
+            const now = new Date();
+            const dayName = getTodayDayName();
+            const dayNum = now.getDate();
+            const fullDateStr = getFormattedTodayFull();
+
+            document.getElementById('headerBusinessTitle').textContent = businessName;
             document.getElementById('headerDateSubtitle').textContent = fullDateStr.charAt(0).toUpperCase() + fullDateStr.slice(1);
             document.getElementById('todayBadgeShort').textContent = dayName.substring(0, 3).toUpperCase();
             document.getElementById('todayBadgeNum').textContent = dayNum;
@@ -694,21 +1077,37 @@
                 el.textContent = newSymbol;
             });
             updateLiveFormTotal();
+            updateLiveBulkTotal();
             renderAll();
             showToast(`Moneda cambiada a ${newSymbol}`, 'info');
         }
 
         function normalizeClientKey(name) {
-            return name.trim().toLowerCase().replace(/\s+/g, ' ');
+            return (name || '').trim().toLowerCase().replace(/\s+/g, ' ');
         }
 
         function formatDisplayName(name) {
-            return name
+            return (name || '')
                 .trim()
                 .replace(/\s+/g, ' ')
                 .split(' ')
                 .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
                 .join(' ');
+        }
+
+        // Asegura compatibilidad con pedidos creados antes de las cantidades múltiples
+        function normalizeOrderRecord(o) {
+            const isBulk = Boolean(o.isBulk);
+            const foodQty = typeof o.foodQty === 'number' ? o.foodQty : (o.foodPrice > 0 ? 1 : 0);
+            const drinkQty = typeof o.drinkQty === 'number' ? o.drinkQty : (o.hasDrink && o.drinkPrice > 0 ? 1 : 0);
+            return {
+                ...o,
+                isBulk,
+                foodQty,
+                drinkQty,
+                foodUnitPrice: typeof o.foodUnitPrice === 'number' ? o.foodUnitPrice : (foodQty > 0 ? o.foodPrice / foodQty : 0),
+                drinkUnitPrice: typeof o.drinkUnitPrice === 'number' ? o.drinkUnitPrice : (drinkQty > 0 ? o.drinkPrice / drinkQty : 0)
+            };
         }
 
         // ==========================================
@@ -718,12 +1117,34 @@
             try {
                 const raw = localStorage.getItem(STORAGE_KEY);
                 if (raw) {
-                    orders = JSON.parse(raw);
+                    const parsed = JSON.parse(raw);
+                    orders = Array.isArray(parsed) ? parsed.map(normalizeOrderRecord) : [];
                 }
+
+                const savedBusiness = localStorage.getItem(BUSINESS_NAME_KEY);
+                if (savedBusiness && savedBusiness.trim()) {
+                    businessName = savedBusiness.trim();
+                }
+
+                const savedFoodPrice = localStorage.getItem(DEFAULT_FOOD_KEY);
+                if (savedFoodPrice !== null && !isNaN(parseFloat(savedFoodPrice))) {
+                    defaultFoodPrice = parseFloat(savedFoodPrice);
+                }
+
                 const savedDrinkPrice = localStorage.getItem(DEFAULT_DRINK_KEY);
-                if (savedDrinkPrice !== null) {
-                    document.getElementById('drinkPrice').value = savedDrinkPrice;
+                if (savedDrinkPrice !== null && !isNaN(parseFloat(savedDrinkPrice))) {
+                    defaultDrinkPrice = parseFloat(savedDrinkPrice);
                 }
+
+                // Sincronizar inputs con valores guardados
+                document.getElementById('drinkPrice').value = defaultDrinkPrice;
+                document.getElementById('bulkFoodUnitPrice').value = defaultFoodPrice;
+                document.getElementById('bulkDrinkUnitPrice').value = defaultDrinkPrice;
+
+                document.getElementById('settingsBusinessName').value = businessName;
+                document.getElementById('settingsDefaultFoodPrice').value = defaultFoodPrice;
+                document.getElementById('settingsDefaultDrinkPrice').value = defaultDrinkPrice;
+
                 const savedCurrency = localStorage.getItem(CURRENCY_KEY);
                 if (savedCurrency) {
                     currencySymbol = savedCurrency;
@@ -744,6 +1165,32 @@
             } catch (e) {
                 showToast('Error al guardar en el navegador', 'error');
             }
+        }
+
+        function saveBusinessSettings() {
+            const newName = document.getElementById('settingsBusinessName').value.trim() || 'Comidas a Crédito';
+            const newFood = parseFloat(document.getElementById('settingsDefaultFoodPrice').value);
+            const newDrink = parseFloat(document.getElementById('settingsDefaultDrinkPrice').value);
+
+            businessName = newName;
+            localStorage.setItem(BUSINESS_NAME_KEY, businessName);
+
+            if (!isNaN(newFood) && newFood >= 0) {
+                defaultFoodPrice = newFood;
+                localStorage.setItem(DEFAULT_FOOD_KEY, defaultFoodPrice);
+                document.getElementById('bulkFoodUnitPrice').value = defaultFoodPrice;
+            }
+            if (!isNaN(newDrink) && newDrink >= 0) {
+                defaultDrinkPrice = newDrink;
+                localStorage.setItem(DEFAULT_DRINK_KEY, defaultDrinkPrice);
+                document.getElementById('drinkPrice').value = defaultDrinkPrice;
+                document.getElementById('bulkDrinkUnitPrice').value = defaultDrinkPrice;
+            }
+
+            updateHeaderAndTodayBanner();
+            updateLiveFormTotal();
+            updateLiveBulkTotal();
+            showToast('Configuración guardada correctamente');
         }
 
         // ==========================================
@@ -845,7 +1292,31 @@
         }
 
         // ==========================================
-        // LÓGICA DEL FORMULARIO DE REGISTRO
+        // CAMBIO DE MODO EN REGISTRO: POR CLIENTE VS RÁPIDO (CANTIDAD)
+        // ==========================================
+        function switchOrderMode(mode) {
+            currentOrderMode = mode;
+            const singleForm = document.getElementById('orderForm');
+            const bulkForm = document.getElementById('bulkOrderForm');
+            const singleBtn = document.getElementById('modeSingleBtn');
+            const bulkBtn = document.getElementById('modeBulkBtn');
+
+            if (mode === 'single') {
+                singleForm.classList.remove('hidden');
+                bulkForm.classList.add('hidden');
+                singleBtn.className = 'py-2 px-3 rounded-lg bg-white text-blue-700 font-bold text-xs shadow-2xs transition flex items-center justify-center gap-1.5 cursor-pointer';
+                bulkBtn.className = 'py-2 px-3 rounded-lg text-slate-600 hover:text-slate-900 font-semibold text-xs transition flex items-center justify-center gap-1.5 cursor-pointer';
+            } else {
+                singleForm.classList.add('hidden');
+                bulkForm.classList.remove('hidden');
+                bulkBtn.className = 'py-2 px-3 rounded-lg bg-white text-amber-700 font-bold text-xs shadow-2xs transition flex items-center justify-center gap-1.5 cursor-pointer';
+                singleBtn.className = 'py-2 px-3 rounded-lg text-slate-600 hover:text-slate-900 font-semibold text-xs transition flex items-center justify-center gap-1.5 cursor-pointer';
+                updateLiveBulkTotal();
+            }
+        }
+
+        // ==========================================
+        // LÓGICA DEL FORMULARIO INDIVIDUAL (POR CLIENTE)
         // ==========================================
         function onFormDayChange() {
             renderTodayTab();
@@ -873,8 +1344,13 @@
         document.getElementById('foodPrice').addEventListener('input', updateLiveFormTotal);
         document.getElementById('includeDrink').addEventListener('change', updateLiveFormTotal);
         document.getElementById('drinkPrice').addEventListener('input', () => {
-            const val = document.getElementById('drinkPrice').value;
-            localStorage.setItem(DEFAULT_DRINK_KEY, val);
+            const val = parseFloat(document.getElementById('drinkPrice').value);
+            if (!isNaN(val) && val >= 0) {
+                defaultDrinkPrice = val;
+                localStorage.setItem(DEFAULT_DRINK_KEY, val);
+                document.getElementById('bulkDrinkUnitPrice').value = val;
+                document.getElementById('settingsDefaultDrinkPrice').value = val;
+            }
             updateLiveFormTotal();
         });
 
@@ -894,18 +1370,26 @@
             }
 
             const normKey = normalizeClientKey(rawName);
-            const existingOrder = orders.find(o => normalizeClientKey(o.clientName) === normKey);
+            const existingOrder = orders.find(o => !o.isBulk && normalizeClientKey(o.clientName) === normKey);
             const finalClientName = existingOrder ? existingOrder.clientName : formatDisplayName(rawName);
+
+            const hasValidDrink = hasDrink && drinkPrice > 0;
+            const hasValidFood = foodPrice > 0;
 
             const newOrder = {
                 id: Date.now().toString() + Math.random().toString(36).substring(2, 6),
+                isBulk: false,
                 clientName: finalClientName,
                 day: day,
                 foodDesc: foodDesc,
+                foodQty: hasValidFood ? 1 : 0,
+                foodUnitPrice: foodPrice,
                 foodPrice: foodPrice,
-                hasDrink: hasDrink && drinkPrice > 0,
-                drinkPrice: hasDrink ? drinkPrice : 0,
-                total: foodPrice + (hasDrink ? drinkPrice : 0),
+                hasDrink: hasValidDrink,
+                drinkQty: hasValidDrink ? 1 : 0,
+                drinkUnitPrice: hasValidDrink ? drinkPrice : 0,
+                drinkPrice: hasValidDrink ? drinkPrice : 0,
+                total: foodPrice + (hasValidDrink ? drinkPrice : 0),
                 createdAt: new Date().toISOString()
             };
 
@@ -925,19 +1409,164 @@
         });
 
         // ==========================================
+        // LÓGICA DEL PEDIDO RÁPIDO POR CANTIDAD (SIN NOMBRES)
+        // ==========================================
+        function adjustBulkQty(inputId, delta) {
+            const input = document.getElementById(inputId);
+            const current = parseInt(input.value, 10) || 0;
+            const next = Math.max(0, current + delta);
+            input.value = next;
+            updateLiveBulkTotal();
+        }
+
+        function updateLiveBulkTotal() {
+            const foodQty = Math.max(0, parseInt(document.getElementById('bulkFoodQty').value, 10) || 0);
+            const foodUnit = Math.max(0, parseFloat(document.getElementById('bulkFoodUnitPrice').value) || 0);
+            const drinkQty = Math.max(0, parseInt(document.getElementById('bulkDrinkQty').value, 10) || 0);
+            const drinkUnit = Math.max(0, parseFloat(document.getElementById('bulkDrinkUnitPrice').value) || 0);
+
+            const foodSubtotal = foodQty * foodUnit;
+            const drinkSubtotal = drinkQty * drinkUnit;
+            const grandTotal = foodSubtotal + drinkSubtotal;
+
+            document.getElementById('bulkFoodSubtotalBadge').textContent = formatCurrency(foodSubtotal);
+            document.getElementById('bulkDrinkSubtotalBadge').textContent = formatCurrency(drinkSubtotal);
+            document.getElementById('bulkLiveTotal').textContent = formatCurrency(grandTotal);
+
+            const parts = [];
+            if (foodQty > 0) parts.push(`${foodQty} ${foodQty === 1 ? 'comida' : 'comidas'} (${formatCurrency(foodSubtotal)})`);
+            if (drinkQty > 0) parts.push(`${drinkQty} ${drinkQty === 1 ? 'fresco' : 'frescos'} (${formatCurrency(drinkSubtotal)})`);
+            document.getElementById('bulkBreakdownText').textContent = parts.length > 0
+                ? parts.join(' + ')
+                : 'Ingresa cantidad de comidas o frescos';
+        }
+
+        document.getElementById('bulkFoodQty').addEventListener('input', updateLiveBulkTotal);
+        document.getElementById('bulkDrinkQty').addEventListener('input', updateLiveBulkTotal);
+        document.getElementById('bulkFoodUnitPrice').addEventListener('input', () => {
+            const val = parseFloat(document.getElementById('bulkFoodUnitPrice').value);
+            if (!isNaN(val) && val >= 0) {
+                defaultFoodPrice = val;
+                localStorage.setItem(DEFAULT_FOOD_KEY, val);
+                document.getElementById('settingsDefaultFoodPrice').value = val;
+            }
+            updateLiveBulkTotal();
+        });
+        document.getElementById('bulkDrinkUnitPrice').addEventListener('input', () => {
+            const val = parseFloat(document.getElementById('bulkDrinkUnitPrice').value);
+            if (!isNaN(val) && val >= 0) {
+                defaultDrinkPrice = val;
+                localStorage.setItem(DEFAULT_DRINK_KEY, val);
+                document.getElementById('drinkPrice').value = val;
+                document.getElementById('settingsDefaultDrinkPrice').value = val;
+            }
+            updateLiveBulkTotal();
+        });
+
+        document.getElementById('bulkOrderForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            const day = document.getElementById('orderDay').value;
+            const foodQty = Math.max(0, parseInt(document.getElementById('bulkFoodQty').value, 10) || 0);
+            const foodUnit = Math.max(0, parseFloat(document.getElementById('bulkFoodUnitPrice').value) || 0);
+            const drinkQty = Math.max(0, parseInt(document.getElementById('bulkDrinkQty').value, 10) || 0);
+            const drinkUnit = Math.max(0, parseFloat(document.getElementById('bulkDrinkUnitPrice').value) || 0);
+            const rawLabel = document.getElementById('bulkGroupLabel').value.trim();
+
+            if (foodQty === 0 && drinkQty === 0) {
+                showToast('Indica al menos 1 comida o 1 fresco', 'error');
+                return;
+            }
+
+            const foodTotal = foodQty * foodUnit;
+            const drinkTotal = drinkQty * drinkUnit;
+            const total = foodTotal + drinkTotal;
+
+            if (total <= 0) {
+                showToast('El precio unitario debe ser mayor a 0', 'error');
+                return;
+            }
+
+            const groupName = rawLabel ? formatDisplayName(rawLabel) : 'Pedido General / Sin Nombre';
+
+            const descParts = [];
+            if (foodQty > 0) descParts.push(`${foodQty} ${foodQty === 1 ? 'comida' : 'comidas'} × ${formatCurrency(foodUnit)}`);
+            if (drinkQty > 0) descParts.push(`${drinkQty} ${drinkQty === 1 ? 'fresco' : 'frescos'} × ${formatCurrency(drinkUnit)}`);
+
+            const newBulkOrder = {
+                id: Date.now().toString() + Math.random().toString(36).substring(2, 6),
+                isBulk: true,
+                clientName: groupName,
+                day: day,
+                foodDesc: descParts.join(' + '),
+                foodQty: foodQty,
+                foodUnitPrice: foodUnit,
+                foodPrice: foodTotal,
+                hasDrink: drinkQty > 0,
+                drinkQty: drinkQty,
+                drinkUnitPrice: drinkUnit,
+                drinkPrice: drinkTotal,
+                total: total,
+                createdAt: new Date().toISOString()
+            };
+
+            orders.push(newBulkOrder);
+            saveData();
+
+            document.getElementById('bulkGroupLabel').value = '';
+            selectedHistoryDay = day;
+
+            renderAll();
+            showToast(`Pedido rápido guardado: ${groupName} (${formatCurrency(total)})`);
+        });
+
+        // ==========================================
         // EDICIÓN Y ELIMINACIÓN DE PEDIDOS
         // ==========================================
         function openEditModal(orderId) {
             const order = orders.find(o => o.id === orderId);
             if (!order) return;
 
+            const isBulk = Boolean(order.isBulk);
             document.getElementById('editOrderId').value = order.id;
+            document.getElementById('editIsBulk').value = isBulk ? '1' : '0';
             document.getElementById('editClientName').value = order.clientName;
             document.getElementById('editDay').value = order.day;
             document.getElementById('editFoodDesc').value = order.foodDesc;
-            document.getElementById('editFoodPrice').value = order.foodPrice;
-            document.getElementById('editHasDrink').checked = order.hasDrink;
-            document.getElementById('editDrinkPrice').value = order.drinkPrice || document.getElementById('drinkPrice').value || 25;
+
+            const bulkFoodQtyBox = document.getElementById('editBulkFoodQtyBox');
+            const singlePriceBox = document.getElementById('editSinglePriceBox');
+            const bulkFoodUnitBox = document.getElementById('editBulkFoodUnitBox');
+            const singleDrinkBox = document.getElementById('editSingleDrinkBox');
+            const bulkDrinkGrid = document.getElementById('editBulkDrinkGrid');
+
+            if (isBulk) {
+                document.getElementById('editClientLabel').textContent = 'Etiqueta / Grupo';
+                bulkFoodQtyBox.classList.remove('hidden');
+                singlePriceBox.classList.add('hidden');
+                bulkFoodUnitBox.classList.remove('hidden');
+                singleDrinkBox.classList.add('hidden');
+                bulkDrinkGrid.classList.remove('hidden');
+                bulkDrinkGrid.classList.add('grid');
+
+                document.getElementById('editFoodQty').value = order.foodQty || 0;
+                document.getElementById('editFoodUnitPrice').value = order.foodUnitPrice || defaultFoodPrice;
+                document.getElementById('editHasDrink').checked = (order.drinkQty || 0) > 0;
+                document.getElementById('editDrinkQty').value = order.drinkQty || 0;
+                document.getElementById('editDrinkUnitPrice').value = order.drinkUnitPrice || defaultDrinkPrice;
+            } else {
+                document.getElementById('editClientLabel').textContent = 'Cliente';
+                bulkFoodQtyBox.classList.add('hidden');
+                singlePriceBox.classList.remove('hidden');
+                bulkFoodUnitBox.classList.add('hidden');
+                singleDrinkBox.classList.remove('hidden');
+                bulkDrinkGrid.classList.add('hidden');
+                bulkDrinkGrid.classList.remove('grid');
+
+                document.getElementById('editFoodPrice').value = order.foodPrice;
+                document.getElementById('editHasDrink').checked = order.hasDrink;
+                document.getElementById('editDrinkPrice').value = order.drinkPrice || defaultDrinkPrice;
+            }
 
             const modal = document.getElementById('editModal');
             modal.classList.remove('hidden');
@@ -953,26 +1582,63 @@
         document.getElementById('editOrderForm').addEventListener('submit', function(e) {
             e.preventDefault();
             const id = document.getElementById('editOrderId').value;
+            const isBulk = document.getElementById('editIsBulk').value === '1';
             const idx = orders.findIndex(o => o.id === id);
             if (idx === -1) return;
 
-            const rawName = document.getElementById('editClientName').value;
+            const rawName = document.getElementById('editClientName').value.trim();
             const day = document.getElementById('editDay').value;
-            const foodDesc = document.getElementById('editFoodDesc').value.trim();
-            const foodPrice = parseFloat(document.getElementById('editFoodPrice').value) || 0;
             const hasDrink = document.getElementById('editHasDrink').checked;
-            const drinkPrice = hasDrink ? (parseFloat(document.getElementById('editDrinkPrice').value) || 0) : 0;
 
-            orders[idx] = {
-                ...orders[idx],
-                clientName: formatDisplayName(rawName),
-                day,
-                foodDesc,
-                foodPrice,
-                hasDrink: hasDrink && drinkPrice > 0,
-                drinkPrice: hasDrink ? drinkPrice : 0,
-                total: foodPrice + (hasDrink ? drinkPrice : 0)
-            };
+            if (isBulk) {
+                const foodQty = Math.max(0, parseInt(document.getElementById('editFoodQty').value, 10) || 0);
+                const foodUnit = Math.max(0, parseFloat(document.getElementById('editFoodUnitPrice').value) || 0);
+                const drinkQty = hasDrink ? Math.max(0, parseInt(document.getElementById('editDrinkQty').value, 10) || 0) : 0;
+                const drinkUnit = hasDrink ? Math.max(0, parseFloat(document.getElementById('editDrinkUnitPrice').value) || 0) : 0;
+
+                const foodTotal = foodQty * foodUnit;
+                const drinkTotal = drinkQty * drinkUnit;
+                const descParts = [];
+                if (foodQty > 0) descParts.push(`${foodQty} ${foodQty === 1 ? 'comida' : 'comidas'} × ${formatCurrency(foodUnit)}`);
+                if (drinkQty > 0) descParts.push(`${drinkQty} ${drinkQty === 1 ? 'fresco' : 'frescos'} × ${formatCurrency(drinkUnit)}`);
+
+                orders[idx] = {
+                    ...orders[idx],
+                    isBulk: true,
+                    clientName: rawName ? formatDisplayName(rawName) : 'Pedido General / Sin Nombre',
+                    day,
+                    foodDesc: descParts.join(' + ') || document.getElementById('editFoodDesc').value.trim(),
+                    foodQty,
+                    foodUnitPrice: foodUnit,
+                    foodPrice: foodTotal,
+                    hasDrink: drinkQty > 0,
+                    drinkQty,
+                    drinkUnitPrice: drinkUnit,
+                    drinkPrice: drinkTotal,
+                    total: foodTotal + drinkTotal
+                };
+            } else {
+                const foodDesc = document.getElementById('editFoodDesc').value.trim();
+                const foodPrice = parseFloat(document.getElementById('editFoodPrice').value) || 0;
+                const drinkPrice = hasDrink ? (parseFloat(document.getElementById('editDrinkPrice').value) || 0) : 0;
+                const hasValidDrink = hasDrink && drinkPrice > 0;
+
+                orders[idx] = {
+                    ...orders[idx],
+                    isBulk: false,
+                    clientName: formatDisplayName(rawName),
+                    day,
+                    foodDesc,
+                    foodQty: foodPrice > 0 ? 1 : 0,
+                    foodUnitPrice: foodPrice,
+                    foodPrice,
+                    hasDrink: hasValidDrink,
+                    drinkQty: hasValidDrink ? 1 : 0,
+                    drinkUnitPrice: hasValidDrink ? drinkPrice : 0,
+                    drinkPrice: hasValidDrink ? drinkPrice : 0,
+                    total: foodPrice + (hasValidDrink ? drinkPrice : 0)
+                };
+            }
 
             saveData();
             closeEditModal();
@@ -983,14 +1649,14 @@
         function deleteOrder(orderId) {
             openConfirmModal({
                 title: 'Eliminar pedido',
-                message: '¿Deseas eliminar este pedido de la lista? Se descontará automáticamente de la cuenta del cliente.',
+                message: '¿Deseas eliminar este registro de la lista? Se descontará automáticamente de la cuenta acumulada.',
                 confirmText: 'Sí, eliminar',
                 isDanger: true,
                 onConfirm: () => {
                     orders = orders.filter(o => o.id !== orderId);
                     saveData();
                     renderAll();
-                    showToast('Pedido eliminado', 'info');
+                    showToast('Registro eliminado', 'info');
                 }
             });
         }
@@ -1029,7 +1695,7 @@
             }
             openConfirmModal({
                 title: 'Iniciar Nueva Semana',
-                message: 'Se borrarán TODOS los pedidos de todos los clientes para comenzar una semana en blanco. ¿Deseas continuar?',
+                message: 'Se borrarán TODOS los pedidos registrados para comenzar una semana en blanco. ¿Deseas continuar?',
                 confirmText: 'Limpiar Todo',
                 isDanger: true,
                 onConfirm: () => {
@@ -1077,7 +1743,8 @@
             let grandTotal = 0;
 
             let lines = [];
-            lines.push(`*RESUMEN DE COMIDAS - ${clientName.toUpperCase()}*`);
+            lines.push(`*${businessName.toUpperCase()} - RESUMEN DE CUENTA*`);
+            lines.push(`Cuenta: *${clientName}*`);
             lines.push(`Periodo: ${activeScope === 'lun-vie' ? 'Lunes a Viernes' : 'Semana Completa'}`);
             lines.push(`----------------------------`);
 
@@ -1085,8 +1752,12 @@
                 totalFood += o.foodPrice;
                 totalDrink += o.drinkPrice;
                 grandTotal += o.total;
-                const drinkTxt = o.hasDrink && o.drinkPrice > 0 ? ` + Refresco (${formatCurrency(o.drinkPrice)})` : '';
-                lines.push(`• *${o.day}:* ${o.foodDesc} (${formatCurrency(o.foodPrice)})${drinkTxt} = *${formatCurrency(o.total)}*`);
+                if (o.isBulk) {
+                    lines.push(`• *${o.day}:* ${o.foodDesc} = *${formatCurrency(o.total)}*`);
+                } else {
+                    const drinkTxt = o.hasDrink && o.drinkPrice > 0 ? ` + Refresco (${formatCurrency(o.drinkPrice)})` : '';
+                    lines.push(`• *${o.day}:* ${o.foodDesc} (${formatCurrency(o.foodPrice)})${drinkTxt} = *${formatCurrency(o.total)}*`);
+                }
             });
 
             lines.push(`----------------------------`);
@@ -1108,19 +1779,334 @@
 
             const grouped = groupOrdersByClient(filtered);
             let lines = [];
-            lines.push(`*REPORTE GENERAL DE COBRO (${weekScope === 'lun-vie' ? 'LUN-VIE' : 'SEMANA COMPLETA'})*`);
+            lines.push(`*${businessName.toUpperCase()} - REPORTE GENERAL (${weekScope === 'lun-vie' ? 'LUN-VIE' : 'SEMANA COMPLETA'})*`);
             lines.push(`====================================`);
 
             let totalGlobal = 0;
             grouped.forEach(c => {
                 totalGlobal += c.grandTotal;
-                lines.push(`👤 *${c.displayName}*: ${formatCurrency(c.grandTotal)} (${c.orders.length} pedidos | Comida: ${formatCurrency(c.totalFood)}, Refresco: ${formatCurrency(c.totalDrink)})`);
+                lines.push(`• *${c.displayName}*: ${formatCurrency(c.grandTotal)} (${c.totalFoodQty} comidas, ${c.totalDrinkQty} frescos)`);
             });
 
             lines.push(`====================================`);
             lines.push(`*TOTAL GENERAL POR COBRAR: ${formatCurrency(totalGlobal)}*`);
 
             copyToClipboardFallback(lines.join('\n'));
+        }
+
+        // ==========================================
+        // MÓDULO DE VISTA PREVIA E IMPRESIÓN DE REPORTES BONITOS
+        // ==========================================
+        function openPrintModal(reportType = 'friday-summary', specificDay = null) {
+            const modal = document.getElementById('printPreviewModal');
+            document.getElementById('printReportType').value = reportType;
+            document.getElementById('printWeekScope').value = weekScope;
+            document.getElementById('printSpecificDay').value = specificDay || selectedHistoryDay || getTodayDayName();
+
+            onPrintConfigChange();
+            modal.classList.remove('hidden');
+            document.body.classList.add('overflow-hidden');
+        }
+
+        function closePrintModal() {
+            const modal = document.getElementById('printPreviewModal');
+            modal.classList.add('hidden');
+            document.body.classList.remove('overflow-hidden');
+        }
+
+        function onPrintConfigChange() {
+            const type = document.getElementById('printReportType').value;
+            const scopeBox = document.getElementById('printScopeContainer');
+            const dayBox = document.getElementById('printDayContainer');
+
+            if (type === 'daily-detail') {
+                scopeBox.classList.add('hidden');
+                dayBox.classList.remove('hidden');
+            } else {
+                scopeBox.classList.remove('hidden');
+                dayBox.classList.add('hidden');
+            }
+            renderPrintableReport();
+        }
+
+        function triggerWindowPrint() {
+            window.print();
+        }
+
+        function renderPrintableReport() {
+            const container = document.getElementById('printableArea');
+            const reportType = document.getElementById('printReportType').value;
+            const scope = document.getElementById('printWeekScope').value;
+            const specificDay = document.getElementById('printSpecificDay').value;
+            const issueDate = getFormattedTodayFull();
+
+            if (reportType === 'friday-summary') {
+                const allowedDays = scope === 'lun-vie' ? WORK_DAYS : DAYS_ORDER;
+                const filtered = orders.filter(o => allowedDays.includes(o.day));
+                const grouped = groupOrdersByClient(filtered);
+
+                const grandTotal = filtered.reduce((s, o) => s + o.total, 0);
+                const foodTotal = filtered.reduce((s, o) => s + o.foodPrice, 0);
+                const drinkTotal = filtered.reduce((s, o) => s + o.drinkPrice, 0);
+                const foodQtyTotal = filtered.reduce((s, o) => s + (o.foodQty || 0), 0);
+                const drinkQtyTotal = filtered.reduce((s, o) => s + (o.drinkQty || 0), 0);
+
+                const rowsHtml = grouped.length === 0
+                    ? `<tr><td colspan="6" class="py-8 text-center text-slate-400 text-sm">No hay pedidos registrados en este periodo.</td></tr>`
+                    : grouped.map((c, index) => {
+                        const daysList = [...new Set(c.orders.map(o => o.day.substring(0, 3)))].join(', ');
+                        const badge = c.isBulkGroup
+                            ? `<span class="ml-1.5 px-1.5 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 rounded border border-amber-300">Por Cantidad</span>`
+                            : '';
+                        return `
+                            <tr class="border-b border-slate-200 ${index % 2 === 1 ? 'bg-slate-50/70' : 'bg-white'}">
+                                <td class="py-2.5 px-3 text-xs font-bold text-slate-500">${index + 1}</td>
+                                <td class="py-2.5 px-3 text-sm font-bold text-slate-900">
+                                    ${c.displayName} ${badge}
+                                    <span class="block text-[11px] font-normal text-slate-500">Días: ${daysList}</span>
+                                </td>
+                                <td class="py-2.5 px-3 text-xs text-center font-semibold text-slate-700">${c.totalFoodQty} platos / ${c.totalDrinkQty} frescos</td>
+                                <td class="py-2.5 px-3 text-xs text-right font-semibold text-slate-700">${formatCurrency(c.totalFood)}</td>
+                                <td class="py-2.5 px-3 text-xs text-right font-semibold text-sky-700">${formatCurrency(c.totalDrink)}</td>
+                                <td class="py-2.5 px-3 text-sm text-right font-extrabold text-slate-900 bg-emerald-50/50">${formatCurrency(c.grandTotal)}</td>
+                            </tr>
+                        `;
+                    }).join('');
+
+                container.innerHTML = `
+                    <!-- Encabezado Oficial del Reporte -->
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b-2 border-slate-900">
+                        <div>
+                            <div class="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-widest text-blue-700 mb-1">
+                                <i class="fa-solid fa-utensils"></i>
+                                <span>Control de Pedidos y Cobros</span>
+                            </div>
+                            <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">${businessName}</h1>
+                            <p class="text-xs text-slate-500 mt-1 capitalize">Emitido: ${issueDate}</p>
+                        </div>
+                        <div class="sm:text-right bg-slate-100 px-4 py-3 rounded-xl border border-slate-300">
+                            <span class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Tipo de Corte</span>
+                            <span class="text-base font-extrabold text-slate-900">
+                                ${scope === 'lun-vie' ? 'Cierre del Viernes (Lun - Vie)' : 'Cierre Semanal Completo'}
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Resumen Ejecutivo KPIs -->
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 my-6">
+                        <div class="p-3.5 rounded-xl border-2 border-emerald-600 bg-emerald-50/70">
+                            <span class="block text-[10px] font-extrabold uppercase text-emerald-800">Total General a Cobrar</span>
+                            <span class="text-xl font-extrabold text-emerald-700 mt-0.5 block">${formatCurrency(grandTotal)}</span>
+                        </div>
+                        <div class="p-3.5 rounded-xl border border-slate-300 bg-slate-50">
+                            <span class="block text-[10px] font-extrabold uppercase text-slate-500">Total Comidas</span>
+                            <span class="text-lg font-extrabold text-slate-900 mt-0.5 block">${formatCurrency(foodTotal)}</span>
+                            <span class="text-[11px] font-semibold text-slate-500">${foodQtyTotal} ${foodQtyTotal === 1 ? 'plato' : 'platos'}</span>
+                        </div>
+                        <div class="p-3.5 rounded-xl border border-slate-300 bg-slate-50">
+                            <span class="block text-[10px] font-extrabold uppercase text-slate-500">Total Frescos</span>
+                            <span class="text-lg font-extrabold text-sky-700 mt-0.5 block">${formatCurrency(drinkTotal)}</span>
+                            <span class="text-[11px] font-semibold text-slate-500">${drinkQtyTotal} ${drinkQtyTotal === 1 ? 'fresco' : 'frescos'}</span>
+                        </div>
+                        <div class="p-3.5 rounded-xl border border-slate-300 bg-slate-50">
+                            <span class="block text-[10px] font-extrabold uppercase text-slate-500">Cuentas / Grupos</span>
+                            <span class="text-lg font-extrabold text-slate-900 mt-0.5 block">${grouped.length}</span>
+                            <span class="text-[11px] font-semibold text-slate-500">${filtered.length} registros</span>
+                        </div>
+                    </div>
+
+                    <!-- Tabla de Cobro por Cliente -->
+                    <div class="overflow-x-auto rounded-xl border border-slate-300">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-900 text-white text-[11px] uppercase tracking-wider">
+                                    <th class="py-3 px-3 w-10">#</th>
+                                    <th class="py-3 px-3">Cliente / Grupo</th>
+                                    <th class="py-3 px-3 text-center">Consumo</th>
+                                    <th class="py-3 px-3 text-right">Comidas</th>
+                                    <th class="py-3 px-3 text-right">Frescos</th>
+                                    <th class="py-3 px-3 text-right">Total a Pagar</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${rowsHtml}
+                            </tbody>
+                            <tfoot>
+                                <tr class="bg-slate-100 border-t-2 border-slate-900 font-extrabold text-slate-900">
+                                    <td colspan="2" class="py-3 px-3 text-xs uppercase tracking-wider">Totales Generales</td>
+                                    <td class="py-3 px-3 text-xs text-center">${foodQtyTotal} platos / ${drinkQtyTotal} frescos</td>
+                                    <td class="py-3 px-3 text-xs text-right">${formatCurrency(foodTotal)}</td>
+                                    <td class="py-3 px-3 text-xs text-right text-sky-800">${formatCurrency(drinkTotal)}</td>
+                                    <td class="py-3 px-3 text-base text-right text-emerald-700">${formatCurrency(grandTotal)}</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+
+                    <!-- Pie de Firma / Control -->
+                    <div class="mt-8 pt-6 border-t border-slate-200 grid grid-cols-2 gap-8 text-xs text-slate-500">
+                        <div>
+                            <div class="border-b border-slate-400 h-8 mb-1.5"></div>
+                            <p class="font-semibold text-slate-700">Firma Responsable Comidería</p>
+                        </div>
+                        <div>
+                            <div class="border-b border-slate-400 h-8 mb-1.5"></div>
+                            <p class="font-semibold text-slate-700">Recibido / Control de Cobro</p>
+                        </div>
+                    </div>
+                `;
+            } else if (reportType === 'daily-detail') {
+                const dayOrders = orders.filter(o => o.day === specificDay);
+                const dayTotal = dayOrders.reduce((s, o) => s + o.total, 0);
+                const dayFoodTotal = dayOrders.reduce((s, o) => s + o.foodPrice, 0);
+                const dayDrinkTotal = dayOrders.reduce((s, o) => s + o.drinkPrice, 0);
+                const dayFoodQty = dayOrders.reduce((s, o) => s + (o.foodQty || 0), 0);
+                const dayDrinkQty = dayOrders.reduce((s, o) => s + (o.drinkQty || 0), 0);
+
+                const rowsHtml = dayOrders.length === 0
+                    ? `<tr><td colspan="6" class="py-8 text-center text-slate-400 text-sm">No hay pedidos registrados para el día ${specificDay}.</td></tr>`
+                    : dayOrders.map((o, idx) => `
+                        <tr class="border-b border-slate-200 ${idx % 2 === 1 ? 'bg-slate-50/70' : 'bg-white'}">
+                            <td class="py-2.5 px-3 text-xs font-bold text-slate-500">${idx + 1}</td>
+                            <td class="py-2.5 px-3 text-sm font-bold text-slate-900">
+                                ${o.clientName}
+                                ${o.isBulk ? `<span class="ml-1 px-1.5 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 rounded">Rápido</span>` : ''}
+                            </td>
+                            <td class="py-2.5 px-3 text-xs text-slate-700">${o.foodDesc}</td>
+                            <td class="py-2.5 px-3 text-xs text-right font-semibold text-slate-700">${formatCurrency(o.foodPrice)}</td>
+                            <td class="py-2.5 px-3 text-xs text-right font-semibold text-sky-700">${o.drinkPrice > 0 ? formatCurrency(o.drinkPrice) : '-'}</td>
+                            <td class="py-2.5 px-3 text-sm text-right font-extrabold text-slate-900">${formatCurrency(o.total)}</td>
+                        </tr>
+                    `).join('');
+
+                container.innerHTML = `
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b-2 border-slate-900">
+                        <div>
+                            <div class="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-widest text-blue-700 mb-1">
+                                <i class="fa-solid fa-calendar-day"></i>
+                                <span>Hoja Diaria de Pedidos</span>
+                            </div>
+                            <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900">${businessName}</h1>
+                            <p class="text-xs text-slate-500 mt-1 capitalize">Emitido: ${issueDate}</p>
+                        </div>
+                        <div class="sm:text-right bg-blue-50 px-4 py-3 rounded-xl border border-blue-300">
+                            <span class="block text-[10px] font-extrabold uppercase tracking-wider text-blue-700">Día Reportado</span>
+                            <span class="text-xl font-extrabold text-slate-900">${specificDay}</span>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-3 my-6">
+                        <div class="p-3.5 rounded-xl border-2 border-blue-600 bg-blue-50/60">
+                            <span class="block text-[10px] font-extrabold uppercase text-blue-800">Total del Día (${specificDay})</span>
+                            <span class="text-xl font-extrabold text-blue-900 mt-0.5 block">${formatCurrency(dayTotal)}</span>
+                        </div>
+                        <div class="p-3.5 rounded-xl border border-slate-300 bg-slate-50">
+                            <span class="block text-[10px] font-extrabold uppercase text-slate-500">Total Comidas</span>
+                            <span class="text-lg font-extrabold text-slate-900 mt-0.5 block">${dayFoodQty} platos (${formatCurrency(dayFoodTotal)})</span>
+                        </div>
+                        <div class="p-3.5 rounded-xl border border-slate-300 bg-slate-50">
+                            <span class="block text-[10px] font-extrabold uppercase text-slate-500">Total Frescos</span>
+                            <span class="text-lg font-extrabold text-sky-700 mt-0.5 block">${dayDrinkQty} frescos (${formatCurrency(dayDrinkTotal)})</span>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto rounded-xl border border-slate-300">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-900 text-white text-[11px] uppercase tracking-wider">
+                                    <th class="py-3 px-3 w-10">#</th>
+                                    <th class="py-3 px-3">Cliente / Grupo</th>
+                                    <th class="py-3 px-3">Detalle del Pedido</th>
+                                    <th class="py-3 px-3 text-right">Comida</th>
+                                    <th class="py-3 px-3 text-right">Fresco</th>
+                                    <th class="py-3 px-3 text-right">Total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${rowsHtml}
+                            </tbody>
+                            <tfoot>
+                                <tr class="bg-slate-100 border-t-2 border-slate-900 font-extrabold text-slate-900">
+                                    <td colspan="3" class="py-3 px-3 text-xs uppercase">Total ${specificDay} (${dayFoodQty} comidas, ${dayDrinkQty} frescos)</td>
+                                    <td class="py-3 px-3 text-xs text-right">${formatCurrency(dayFoodTotal)}</td>
+                                    <td class="py-3 px-3 text-xs text-right text-sky-800">${formatCurrency(dayDrinkTotal)}</td>
+                                    <td class="py-3 px-3 text-base text-right text-blue-800">${formatCurrency(dayTotal)}</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                `;
+            } else {
+                // 3. Matriz Semanal Completa (Cliente x Días)
+                const activeDays = scope === 'lun-vie' ? WORK_DAYS : DAYS_ORDER;
+                const filtered = orders.filter(o => activeDays.includes(o.day));
+                const grouped = groupOrdersByClient(filtered);
+
+                const dayTotalsMap = {};
+                activeDays.forEach(d => dayTotalsMap[d] = 0);
+                let grandTotal = 0;
+
+                const matrixRows = grouped.length === 0
+                    ? `<tr><td colspan="${activeDays.length + 2}" class="py-8 text-center text-slate-400 text-sm">No hay datos registrados para generar la matriz semanal.</td></tr>`
+                    : grouped.map((c, idx) => {
+                        grandTotal += c.grandTotal;
+                        const cells = activeDays.map(d => {
+                            const sumDay = c.orders.filter(o => o.day === d).reduce((s, o) => s + o.total, 0);
+                            dayTotalsMap[d] += sumDay;
+                            return `<td class="py-2.5 px-2 text-xs text-right font-medium ${sumDay > 0 ? 'text-slate-900 font-bold' : 'text-slate-300'}">${sumDay > 0 ? formatCurrency(sumDay) : '-'}</td>`;
+                        }).join('');
+
+                        return `
+                            <tr class="border-b border-slate-200 ${idx % 2 === 1 ? 'bg-slate-50/70' : 'bg-white'}">
+                                <td class="py-2.5 px-3 text-xs font-bold text-slate-900">${c.displayName}</td>
+                                ${cells}
+                                <td class="py-2.5 px-3 text-xs text-right font-extrabold text-emerald-700 bg-emerald-50/60">${formatCurrency(c.grandTotal)}</td>
+                            </tr>
+                        `;
+                    }).join('');
+
+                const dayHeaders = activeDays.map(d => `<th class="py-3 px-2 text-right">${d.substring(0, 3)}</th>`).join('');
+                const dayFooters = activeDays.map(d => `<td class="py-3 px-2 text-xs text-right font-extrabold text-slate-900">${formatCurrency(dayTotalsMap[d])}</td>`).join('');
+
+                container.innerHTML = `
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b-2 border-slate-900">
+                        <div>
+                            <div class="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-widest text-indigo-700 mb-1">
+                                <i class="fa-solid fa-table-cells"></i>
+                                <span>Matriz Semanal de Control</span>
+                            </div>
+                            <h1 class="text-2xl font-extrabold text-slate-900">${businessName}</h1>
+                            <p class="text-xs text-slate-500 mt-1 capitalize">Emitido: ${issueDate}</p>
+                        </div>
+                        <div class="sm:text-right bg-emerald-50 px-4 py-3 rounded-xl border border-emerald-300">
+                            <span class="block text-[10px] font-extrabold uppercase tracking-wider text-emerald-800">Gran Total Semanal</span>
+                            <span class="text-xl font-extrabold text-emerald-700">${formatCurrency(grandTotal)}</span>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto rounded-xl border border-slate-300 mt-6">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-900 text-white text-[11px] uppercase tracking-wider">
+                                    <th class="py-3 px-3">Cliente / Grupo</th>
+                                    ${dayHeaders}
+                                    <th class="py-3 px-3 text-right">Total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${matrixRows}
+                            </tbody>
+                            <tfoot>
+                                <tr class="bg-slate-100 border-t-2 border-slate-900">
+                                    <td class="py-3 px-3 text-xs font-extrabold uppercase text-slate-900">Total por Día</td>
+                                    ${dayFooters}
+                                    <td class="py-3 px-3 text-sm text-right font-extrabold text-emerald-700">${formatCurrency(grandTotal)}</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                `;
+            }
         }
 
         // ==========================================
@@ -1155,7 +2141,7 @@
                 confirmText: 'Sí, Restaurar',
                 isDanger: false,
                 onConfirm: () => {
-                    orders = parsed;
+                    orders = parsed.map(normalizeOrderRecord);
                     saveData();
                     renderAll();
                     document.getElementById('restoreJsonInput').value = '';
@@ -1226,16 +2212,22 @@
                     map.set(key, {
                         normKey: key,
                         displayName: order.clientName,
+                        isBulkGroup: Boolean(order.isBulk),
                         orders: [],
                         totalFood: 0,
                         totalDrink: 0,
+                        totalFoodQty: 0,
+                        totalDrinkQty: 0,
                         grandTotal: 0
                     });
                 }
                 const entry = map.get(key);
                 entry.orders.push(order);
+                if (order.isBulk) entry.isBulkGroup = true;
                 entry.totalFood += order.foodPrice;
                 entry.totalDrink += order.drinkPrice;
+                entry.totalFoodQty += (order.foodQty || 0);
+                entry.totalDrinkQty += (order.drinkQty || 0);
                 entry.grandTotal += order.total;
             });
 
@@ -1244,6 +2236,7 @@
                 client.orders.sort((a, b) => DAYS_ORDER.indexOf(a.day) - DAYS_ORDER.indexOf(b.day));
             });
 
+            // Ordenar poniendo primero clientes con nombre propio por mayor saldo, y dejando grupos generales al final o según monto
             return result.sort((a, b) => b.grandTotal - a.grandTotal);
         }
 
@@ -1251,6 +2244,7 @@
             const datalist = document.getElementById('clientsDatalist');
             const uniqueNames = new Map();
             orders.forEach(o => {
+                if (o.isBulk) return;
                 const key = normalizeClientKey(o.clientName);
                 if (!uniqueNames.has(key)) {
                     uniqueNames.set(key, o.clientName);
@@ -1270,40 +2264,47 @@
             const activeFormDay = document.getElementById('orderDay').value || getTodayDayName();
             const isRealToday = activeFormDay === getTodayDayName();
 
-            // 1. Pedidos levantados en el día seleccionado (Hoy por defecto)
             const todaysOrders = orders.filter(o => o.day === activeFormDay);
             const todaysTotal = todaysOrders.reduce((acc, o) => acc + o.total, 0);
+            const todaysFoodQty = todaysOrders.reduce((acc, o) => acc + (o.foodQty || 0), 0);
+            const todaysDrinkQty = todaysOrders.reduce((acc, o) => acc + (o.drinkQty || 0), 0);
 
             document.getElementById('todayTabDayTotal').textContent = formatCurrency(todaysTotal);
             document.getElementById('todayListHeader').innerHTML = `
                 <i class="fa-solid fa-clipboard-check text-blue-600"></i>
                 <span>Pedidos levantados ${isRealToday ? 'hoy (' + activeFormDay + ')' : 'el ' + activeFormDay}</span>
             `;
-            document.getElementById('todayOrdersCountBadge').textContent = `${todaysOrders.length} ${todaysOrders.length === 1 ? 'pedido' : 'pedidos'}`;
+            document.getElementById('todayItemsSummarySubtitle').textContent =
+                `${todaysFoodQty} ${todaysFoodQty === 1 ? 'comida' : 'comidas'} • ${todaysDrinkQty} ${todaysDrinkQty === 1 ? 'fresco' : 'frescos'} anotados en este día.`;
+            document.getElementById('todayOrdersCountBadge').textContent = `${todaysOrders.length} ${todaysOrders.length === 1 ? 'registro' : 'registros'}`;
 
             const quickOrdersContainer = document.getElementById('todayQuickOrdersList');
             if (todaysOrders.length === 0) {
                 quickOrdersContainer.innerHTML = `
                     <div class="py-6 px-4 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200">
                         <p class="text-xs font-semibold text-slate-600">Aún no hay pedidos anotados para ${activeFormDay}.</p>
-                        <p class="text-[11px] text-slate-400 mt-0.5">Usa el formulario para levantar el primer pedido del día.</p>
+                        <p class="text-[11px] text-slate-400 mt-0.5">Usa el formulario "Por Cliente" o "Rápido (Cantidad)" para registrar.</p>
                     </div>
                 `;
             } else {
-                // Mostrar los más recientes arriba
                 const reversedToday = [...todaysOrders].reverse();
                 quickOrdersContainer.innerHTML = reversedToday.map(o => `
-                    <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/60 hover:bg-white transition flex items-center justify-between gap-2">
+                    <div class="p-3 rounded-xl border ${o.isBulk ? 'border-amber-200 bg-amber-50/50' : 'border-slate-200 bg-slate-50/60'} hover:bg-white transition flex items-center justify-between gap-2">
                         <div class="min-w-0 flex-1">
                             <div class="flex items-center gap-2">
                                 <span class="font-bold text-slate-900 text-sm truncate">${o.clientName}</span>
-                                ${o.hasDrink && o.drinkPrice > 0
-                                    ? `<span class="text-[10px] font-bold text-sky-700 bg-sky-100 px-1.5 py-0.5 rounded shrink-0">+ Refresco</span>`
-                                    : ''
+                                ${o.isBulk
+                                    ? `<span class="text-[10px] font-bold text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded shrink-0">Por Cantidad</span>`
+                                    : (o.hasDrink && o.drinkPrice > 0
+                                        ? `<span class="text-[10px] font-bold text-sky-700 bg-sky-100 px-1.5 py-0.5 rounded shrink-0">+ Refresco</span>`
+                                        : '')
                                 }
                             </div>
                             <p class="text-xs text-slate-600 truncate mt-0.5">
-                                ${o.foodDesc} (${formatCurrency(o.foodPrice)})${o.hasDrink && o.drinkPrice > 0 ? ` + ${formatCurrency(o.drinkPrice)}` : ''}
+                                ${o.isBulk
+                                    ? o.foodDesc
+                                    : `${o.foodDesc} (${formatCurrency(o.foodPrice)})${o.hasDrink && o.drinkPrice > 0 ? ` + ${formatCurrency(o.drinkPrice)}` : ''}`
+                                }
                             </p>
                         </div>
                         <div class="flex items-center gap-2 shrink-0">
@@ -1321,7 +2322,7 @@
                 `).join('');
             }
 
-            // 2. Saldo Pendiente Acumulado por Cliente (Cobro del Viernes Lun-Vie)
+            // Saldo Pendiente Acumulado por Cliente / Grupo (Cobro del Viernes Lun-Vie)
             const fridayOrders = orders.filter(o => WORK_DAYS.includes(o.day));
             const fridayTotal = fridayOrders.reduce((acc, o) => acc + o.total, 0);
             document.getElementById('todayTabFridayTotal').textContent = formatCurrency(fridayTotal);
@@ -1334,19 +2335,19 @@
                 quickBalancesContainer.innerHTML = `
                     <div class="py-8 px-4 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200">
                         <p class="text-xs font-semibold text-slate-600">Sin saldos pendientes acumulados (Lunes a Viernes).</p>
-                        <p class="text-[11px] text-slate-400 mt-0.5">Aquí verás cuánto debe cada cliente conforme levantes sus pedidos.</p>
+                        <p class="text-[11px] text-slate-400 mt-0.5">Aquí verás cuánto debe cada cliente o grupo conforme levantes pedidos.</p>
                     </div>
                 `;
             } else {
                 quickBalancesContainer.innerHTML = groupedClients.map(client => `
-                    <div class="p-3.5 rounded-xl border border-slate-200 bg-white hover:border-emerald-300 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="p-3.5 rounded-xl border ${client.isBulkGroup ? 'border-amber-200 bg-amber-50/20' : 'border-slate-200 bg-white'} hover:border-emerald-300 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div class="space-y-0.5">
                             <div class="flex items-center gap-2">
-                                <span class="w-6 h-6 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center text-xs font-extrabold shrink-0">
-                                    ${client.displayName.charAt(0).toUpperCase()}
+                                <span class="w-6 h-6 rounded-full ${client.isBulkGroup ? 'bg-amber-100 text-amber-700' : 'bg-blue-100 text-blue-700'} flex items-center justify-center text-xs font-extrabold shrink-0">
+                                    ${client.isBulkGroup ? '<i class="fa-solid fa-layer-group text-[10px]"></i>' : client.displayName.charAt(0).toUpperCase()}
                                 </span>
                                 <span class="font-bold text-slate-900 text-sm">${client.displayName}</span>
-                                <span class="text-[11px] text-slate-400 font-medium">(${client.orders.length} ${client.orders.length === 1 ? 'día' : 'días'})</span>
+                                <span class="text-[11px] text-slate-400 font-medium">(${client.totalFoodQty} comidas, ${client.totalDrinkQty} frescos)</span>
                             </div>
                             <p class="text-xs text-slate-500 pl-8">
                                 Comida: <strong class="text-slate-700">${formatCurrency(client.totalFood)}</strong> • Refresco: <strong class="text-sky-600">${formatCurrency(client.totalDrink)}</strong>
@@ -1384,14 +2385,17 @@
             const weekTotal = orders.reduce((acc, o) => acc + o.total, 0);
             const foodTotal = orders.reduce((acc, o) => acc + o.foodPrice, 0);
             const drinkTotal = orders.reduce((acc, o) => acc + o.drinkPrice, 0);
+            const totalFoodQty = orders.reduce((acc, o) => acc + (o.foodQty || 0), 0);
+            const totalDrinkQty = orders.reduce((acc, o) => acc + (o.drinkQty || 0), 0);
 
             const uniqueClients = new Set(orders.map(o => normalizeClientKey(o.clientName)));
 
             document.getElementById('kpiFridayTotal').textContent = formatCurrency(fridayTotal);
             document.getElementById('kpiWeekTotal').textContent = formatCurrency(weekTotal);
-            document.getElementById('kpiOrdersCount').textContent = `${orders.length} ${orders.length === 1 ? 'pedido registrado' : 'pedidos registrados'}`;
+            document.getElementById('kpiOrdersCount').textContent = `${orders.length} registros en la semana`;
             document.getElementById('kpiFoodTotal').textContent = formatCurrency(foodTotal);
             document.getElementById('kpiDrinkTotal').textContent = formatCurrency(drinkTotal);
+            document.getElementById('kpiItemsCountText').textContent = `${totalFoodQty} comidas / ${totalDrinkQty} frescos`;
             document.getElementById('kpiClientsCount').textContent = uniqueClients.size;
         }
 
@@ -1415,7 +2419,7 @@
                         </div>
                         <h4 class="text-base font-bold text-slate-700">No hay cuentas pendientes</h4>
                         <p class="text-xs text-slate-500 max-w-sm mx-auto mt-1">
-                            Registra pedidos en la pestaña "Hoy y Saldos" para ver aquí la suma automática de cada cliente.
+                            Registra pedidos en la pestaña "Hoy y Saldos" para ver aquí la suma automática.
                         </p>
                     </div>
                 `;
@@ -1425,7 +2429,7 @@
             container.innerHTML = groupedClients.map(client => {
                 const daysBadges = client.orders.map(o => {
                     const shortDay = o.day.substring(0, 3);
-                    const drinkIcon = o.hasDrink && o.drinkPrice > 0 ? `<i class="fa-solid fa-glass-water text-sky-500 ml-1" title="Incluye refresco"></i>` : '';
+                    const drinkIcon = !o.isBulk && o.hasDrink && o.drinkPrice > 0 ? `<i class="fa-solid fa-glass-water text-sky-500 ml-1" title="Incluye refresco"></i>` : '';
                     return `
                         <div class="flex items-center justify-between text-xs py-1.5 px-2.5 rounded-lg bg-slate-50 border border-slate-100">
                             <div class="truncate pr-2">
@@ -1439,21 +2443,21 @@
                 }).join('');
 
                 return `
-                    <div class="bg-white rounded-2xl border border-slate-200 shadow-xs hover:shadow-md transition flex flex-col justify-between overflow-hidden">
+                    <div class="bg-white rounded-2xl border ${client.isBulkGroup ? 'border-amber-200' : 'border-slate-200'} shadow-xs hover:shadow-md transition flex flex-col justify-between overflow-hidden">
                         <div class="p-4 sm:p-5 space-y-3">
                             <div class="flex items-start justify-between gap-2">
                                 <div>
                                     <h4 class="text-base font-bold text-slate-900 flex items-center gap-2">
-                                        <span class="w-7 h-7 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center text-xs font-extrabold">
-                                            ${client.displayName.charAt(0).toUpperCase()}
+                                        <span class="w-7 h-7 rounded-full ${client.isBulkGroup ? 'bg-amber-100 text-amber-700' : 'bg-blue-100 text-blue-700'} flex items-center justify-center text-xs font-extrabold">
+                                            ${client.isBulkGroup ? '<i class="fa-solid fa-layer-group text-[11px]"></i>' : client.displayName.charAt(0).toUpperCase()}
                                         </span>
-                                        ${client.displayName}
+                                        <span>${client.displayName}</span>
                                     </h4>
-                                    <span class="text-[11px] text-slate-400 font-medium">
-                                        ${client.orders.length} ${client.orders.length === 1 ? 'consumo' : 'consumos'} • Comida: ${formatCurrency(client.totalFood)} | Refresco: ${formatCurrency(client.totalDrink)}
+                                    <span class="text-[11px] text-slate-400 font-medium block mt-0.5">
+                                        ${client.totalFoodQty} comidas (${formatCurrency(client.totalFood)}) • ${client.totalDrinkQty} frescos (${formatCurrency(client.totalDrink)})
                                     </span>
                                 </div>
-                                <div class="text-right bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200/80">
+                                <div class="text-right bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200/80 shrink-0">
                                     <span class="block text-[10px] uppercase font-bold text-emerald-700 tracking-wider">Cobro Viernes</span>
                                     <span class="text-lg font-extrabold text-emerald-600">${formatCurrency(client.grandTotal)}</span>
                                 </div>
@@ -1519,27 +2523,31 @@
                 listContainer.innerHTML = `
                     <div class="py-10 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200">
                         <p class="text-sm font-medium text-slate-600">No hay pedidos registrados el día <strong>${selectedHistoryDay}</strong>.</p>
-                        <p class="text-xs text-slate-400 mt-1">Usa la pestaña "Hoy y Saldos" para agregar un pedido a este día.</p>
+                        <p class="text-xs text-slate-400 mt-1">Usa la pestaña "Hoy y Saldos" y elige ${selectedHistoryDay} en el selector de día.</p>
                     </div>
                 `;
                 return;
             }
 
             listContainer.innerHTML = dayOrders.map(order => `
-                <div class="p-4 rounded-xl border border-slate-200 bg-white hover:border-blue-300 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="p-4 rounded-xl border ${order.isBulk ? 'border-amber-200 bg-amber-50/30' : 'border-slate-200 bg-white'} hover:border-blue-300 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div class="space-y-1">
                         <div class="flex items-center gap-2">
                             <span class="font-bold text-slate-900 text-sm">${order.clientName}</span>
                             <span class="text-[11px] px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-medium">${order.day}</span>
+                            ${order.isBulk ? `<span class="text-[11px] px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 font-bold">Pedido Rápido</span>` : ''}
                         </div>
                         <p class="text-sm text-slate-700">
-                            <i class="fa-solid fa-bowl-food text-slate-400 mr-1"></i> ${order.foodDesc}
-                            <span class="font-semibold text-slate-800">(${formatCurrency(order.foodPrice)})</span>
-                            ${order.hasDrink && order.drinkPrice > 0
-                                ? `<span class="inline-flex items-center gap-1 ml-2 text-xs font-medium text-sky-700 bg-sky-50 px-2 py-0.5 rounded-md border border-sky-200/70">
-                                     <i class="fa-solid fa-glass-water"></i> Refresco ${formatCurrency(order.drinkPrice)}
-                                   </span>`
-                                : `<span class="ml-2 text-xs text-slate-400 italic">Sin refresco</span>`
+                            ${order.isBulk
+                                ? `<i class="fa-solid fa-layer-group text-amber-600 mr-1"></i> ${order.foodDesc}`
+                                : `<i class="fa-solid fa-bowl-food text-slate-400 mr-1"></i> ${order.foodDesc}
+                                   <span class="font-semibold text-slate-800">(${formatCurrency(order.foodPrice)})</span>
+                                   ${order.hasDrink && order.drinkPrice > 0
+                                        ? `<span class="inline-flex items-center gap-1 ml-2 text-xs font-medium text-sky-700 bg-sky-50 px-2 py-0.5 rounded-md border border-sky-200/70">
+                                             <i class="fa-solid fa-glass-water"></i> Refresco ${formatCurrency(order.drinkPrice)}
+                                           </span>`
+                                        : `<span class="ml-2 text-xs text-slate-400 italic">Sin refresco</span>`
+                                   }`
                             }
                         </p>
                     </div>
@@ -1582,6 +2590,7 @@
             document.getElementById('orderDay').value = today;
             selectedHistoryDay = today;
             updateLiveFormTotal();
+            updateLiveBulkTotal();
             renderAll();
             switchMainTab('today');
         });
