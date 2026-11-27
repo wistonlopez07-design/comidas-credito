@@ -1,0 +1,1590 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Control de Comidas a Crédito - Cobro Viernes</title>
+    <!-- Configuración para App Nativa en iPhone (Safari -> Agregar a pantalla de inicio) -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Comidas Crédito">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%231e3a8a'/%3E%3Cstop offset='100%25' stop-color='%230f172a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='180' height='180' rx='40' fill='url(%23g)'/%3E%3Ccircle cx='90' cy='90' r='56' fill='%232563eb' fill-opacity='0.25' stroke='%2360a5fa' stroke-width='4'/%3E%3Cpath d='M66 52v34c0 9 7 16 16 16v32h10V102c9 0 16-7 16-16V52h-8v30h-6V52h-8v30h-6V52h-8zm58 0c-9 0-16 10-16 24v16h10v42h10V52h-4z' fill='%23ffffff'/%3E%3C/svg%3E">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f1f5f9;
+            padding-bottom: env(safe-area-inset-bottom);
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Ocultar flechas en inputs numéricos para mayor limpieza */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+        .nav-tab-active {
+            color: #2563eb;
+            font-weight: 700;
+        }
+        .nav-tab-desktop-active {
+            background-color: #eff6ff;
+            color: #1d4ed8;
+            border-color: #bfdbfe;
+            font-weight: 700;
+        }
+        .fade-in {
+            animation: fadeIn 0.22s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col pb-24 md:pb-6">
+
+    <!-- Notificación Flotante (Toast) en lugar de alert() -->
+    <div id="toast" class="fixed top-4 right-4 left-4 sm:left-auto sm:bottom-6 sm:top-auto z-50 hidden transform transition-all duration-300 translate-y-2 opacity-0">
+        <div id="toastContent" class="flex items-center gap-3 px-4 py-3.5 rounded-2xl shadow-xl text-white font-medium text-sm">
+            <i id="toastIcon" class="fa-solid fa-circle-check text-lg"></i>
+            <span id="toastMessage">Mensaje</span>
+        </div>
+    </div>
+
+    <!-- Modal de Confirmación Personalizado (reemplaza confirm()) -->
+    <div id="confirmModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 fade-in">
+            <div class="flex items-center gap-3 mb-3">
+                <div id="modalIconBg" class="w-10 h-10 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+                    <i id="modalIcon" class="fa-solid fa-triangle-exclamation text-lg"></i>
+                </div>
+                <h3 id="modalTitle" class="text-lg font-bold text-slate-900">Confirmar acción</h3>
+            </div>
+            <p id="modalMessage" class="text-slate-600 text-sm mb-6 leading-relaxed">¿Estás seguro de realizar esta acción?</p>
+            <div class="flex justify-end gap-3">
+                <button id="modalCancelBtn" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition cursor-pointer">
+                    Cancelar
+                </button>
+                <button id="modalConfirmBtn" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 transition shadow-sm cursor-pointer">
+                    Confirmar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal para Editar Pedido -->
+    <div id="editModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 fade-in">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                    <i class="fa-solid fa-pen-to-square text-blue-600"></i> Editar Pedido
+                </h3>
+                <button onclick="closeEditModal()" class="text-slate-400 hover:text-slate-600 p-2 cursor-pointer">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <form id="editOrderForm" class="space-y-4">
+                <input type="hidden" id="editOrderId">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Cliente</label>
+                    <input type="text" id="editClientName" required list="clientsDatalist"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm font-medium">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Día</label>
+                        <select id="editDay" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none text-sm bg-white">
+                            <option value="Lunes">Lunes</option>
+                            <option value="Martes">Martes</option>
+                            <option value="Miércoles">Miércoles</option>
+                            <option value="Jueves">Jueves</option>
+                            <option value="Viernes">Viernes</option>
+                            <option value="Sábado">Sábado</option>
+                            <option value="Domingo">Domingo</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Precio Comida (<span class="currency-label">C$</span>)</label>
+                        <input type="number" id="editFoodPrice" step="0.01" min="0" required inputmode="decimal"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none text-sm font-semibold">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Descripción Comida</label>
+                    <input type="text" id="editFoodDesc" required
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none text-sm">
+                </div>
+                <div class="bg-blue-50/70 p-3 rounded-xl border border-blue-100">
+                    <div class="flex items-center justify-between">
+                        <label class="flex items-center gap-2 cursor-pointer text-sm font-medium text-slate-700">
+                            <input type="checkbox" id="editHasDrink" class="w-4 h-4 text-blue-600 rounded focus:ring-blue-500">
+                            <span>Incluir Refresco</span>
+                        </label>
+                        <div class="flex items-center gap-1">
+                            <span class="text-slate-500 text-xs font-semibold currency-label">C$</span>
+                            <input type="number" id="editDrinkPrice" step="0.01" min="0" value="0" inputmode="decimal"
+                                class="w-24 px-2.5 py-1.5 rounded-lg border border-slate-300 text-sm font-semibold text-right bg-white">
+                        </div>
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeEditModal()" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 cursor-pointer">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 shadow-sm cursor-pointer">
+                        Guardar Cambios
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Encabezado Superior Compacto y Responsivo -->
+    <header class="bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white shadow-md sticky top-0 z-30 pt-[env(safe-area-inset-top)]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+            <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-2xl bg-blue-500/20 border border-blue-400/30 flex items-center justify-center text-blue-300 shadow-inner shrink-0">
+                        <i class="fa-solid fa-utensils text-lg"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-lg sm:text-xl font-bold tracking-tight leading-tight">Comidas a Crédito</h1>
+                        <p id="headerDateSubtitle" class="text-[11px] sm:text-xs text-blue-200/80">Cargando fecha...</p>
+                    </div>
+                </div>
+
+                <!-- Indicador rápido de Cobro Viernes y Selector de Moneda -->
+                <div class="flex items-center gap-2">
+                    <div class="hidden sm:flex items-center gap-2 bg-emerald-500/15 border border-emerald-400/30 px-3 py-1.5 rounded-xl">
+                        <span class="text-[11px] text-emerald-200 font-medium">Cobro Viernes:</span>
+                        <span id="headerFridayTotal" class="text-sm font-extrabold text-emerald-300">C$0.00</span>
+                    </div>
+                    <select id="currencySelect" onchange="changeCurrency(this.value)" title="Símbolo de moneda"
+                        class="bg-white/10 hover:bg-white/20 text-white text-xs font-bold px-2.5 py-2 rounded-xl border border-white/15 outline-none cursor-pointer">
+                        <option value="C$" class="text-slate-900">C$ (NIO)</option>
+                        <option value="$" class="text-slate-900">$ (USD/MXN)</option>
+                        <option value="Q" class="text-slate-900">Q (GTQ)</option>
+                        <option value="L" class="text-slate-900">L (HNL)</option>
+                        <option value="₡" class="text-slate-900">₡ (CRC)</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Barra de Navegación Superior (Escritorio / Tablet) -->
+    <nav class="hidden md:block bg-white border-b border-slate-200 sticky top-[68px] z-20 shadow-2xs">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-2">
+                <button onclick="switchMainTab('today')" id="deskTabToday"
+                    class="nav-tab-desktop-active px-4 py-2 rounded-xl border border-transparent text-sm transition flex items-center gap-2 cursor-pointer">
+                    <i class="fa-solid fa-bolt text-blue-600"></i>
+                    <span>Hoy y Saldos</span>
+                </button>
+                <button onclick="switchMainTab('friday')" id="deskTabFriday"
+                    class="text-slate-600 hover:bg-slate-100 px-4 py-2 rounded-xl border border-transparent text-sm font-medium transition flex items-center gap-2 cursor-pointer">
+                    <i class="fa-solid fa-hand-holding-dollar text-emerald-600"></i>
+                    <span>Cobro del Viernes</span>
+                </button>
+                <button onclick="switchMainTab('history')" id="deskTabHistory"
+                    class="text-slate-600 hover:bg-slate-100 px-4 py-2 rounded-xl border border-transparent text-sm font-medium transition flex items-center gap-2 cursor-pointer">
+                    <i class="fa-solid fa-calendar-days text-indigo-600"></i>
+                    <span>Historial por Día</span>
+                </button>
+                <button onclick="switchMainTab('backup')" id="deskTabBackup"
+                    class="text-slate-600 hover:bg-slate-100 px-4 py-2 rounded-xl border border-transparent text-sm font-medium transition flex items-center gap-2 cursor-pointer">
+                    <i class="fa-solid fa-shield-halved text-amber-600"></i>
+                    <span>Respaldo</span>
+                </button>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button onclick="exportSummaryText()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer">
+                    <i class="fa-solid fa-copy"></i>
+                    <span>Copiar Reporte General</span>
+                </button>
+                <button onclick="confirmNewWeek()" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer">
+                    <i class="fa-solid fa-rotate-right"></i>
+                    <span>Nueva Semana</span>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Barra de Navegación Inferior Fija (Estilo App iPhone / Móvil) -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur-md border-t border-slate-200 z-40 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_12px_rgba(0,0,0,0.05)]">
+        <div class="grid grid-cols-4 h-16">
+            <button onclick="switchMainTab('today')" id="mobTabToday"
+                class="nav-tab-active flex flex-col items-center justify-center gap-1 text-[11px] transition cursor-pointer">
+                <i class="fa-solid fa-bolt text-lg"></i>
+                <span>Hoy y Saldos</span>
+            </button>
+            <button onclick="switchMainTab('friday')" id="mobTabFriday"
+                class="text-slate-500 flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition cursor-pointer">
+                <i class="fa-solid fa-hand-holding-dollar text-lg"></i>
+                <span>Viernes</span>
+            </button>
+            <button onclick="switchMainTab('history')" id="mobTabHistory"
+                class="text-slate-500 flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition cursor-pointer">
+                <i class="fa-solid fa-calendar-days text-lg"></i>
+                <span>Historial</span>
+            </button>
+            <button onclick="switchMainTab('backup')" id="mobTabBackup"
+                class="text-slate-500 flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition cursor-pointer">
+                <i class="fa-solid fa-shield-halved text-lg"></i>
+                <span>Respaldo</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- CONTENIDO PRINCIPAL -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5">
+
+        <!-- ===================================================================== -->
+        <!-- PESTAÑA 1 (PRINCIPAL POR DEFECTO): HOY Y SALDOS                       -->
+        <!-- ===================================================================== -->
+        <section id="tabToday" class="space-y-6 fade-in">
+            
+            <!-- Banner de Fecha Actual y KPIs Compactos de Hoy vs Viernes -->
+            <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/90 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div class="flex items-center gap-3.5">
+                    <div class="w-12 h-12 rounded-2xl bg-blue-600 text-white flex flex-col items-center justify-center shadow-sm shrink-0">
+                        <span id="todayBadgeShort" class="text-[10px] font-bold uppercase tracking-wider opacity-85">JUE</span>
+                        <span id="todayBadgeNum" class="text-lg font-extrabold leading-none mt-0.5">26</span>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h2 id="todayBannerTitle" class="text-base sm:text-lg font-extrabold text-slate-900">Pedido de Hoy: Jueves</h2>
+                            <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700">Activo</span>
+                        </div>
+                        <p id="todayBannerFullDate" class="text-xs text-slate-500 capitalize">Jueves, 26 de noviembre de 2026</p>
+                    </div>
+                </div>
+
+                <!-- Mini Resumen Rápido -->
+                <div class="grid grid-cols-2 gap-3 sm:flex sm:items-center sm:gap-4 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+                    <div class="bg-blue-50/80 border border-blue-100 px-3.5 py-2 rounded-xl">
+                        <span class="block text-[10px] uppercase font-bold text-blue-600">Anotado Hoy</span>
+                        <span id="todayTabDayTotal" class="text-base sm:text-lg font-extrabold text-slate-900">C$0.00</span>
+                    </div>
+                    <div class="bg-emerald-50/80 border border-emerald-100 px-3.5 py-2 rounded-xl">
+                        <span class="block text-[10px] uppercase font-bold text-emerald-700">Acumulado Viernes</span>
+                        <span id="todayTabFridayTotal" class="text-base sm:text-lg font-extrabold text-emerald-600">C$0.00</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Grid Principal de 2 Columnas: Izquierda (Formulario Rápido) | Derecha (Pedidos de Hoy + Saldos Pendientes) -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+                <!-- COLUMNA IZQUIERDA: Formulario Rápido para Levantar Pedido de Hoy -->
+                <div class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5 sm:p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+                            <span class="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center text-sm shadow-xs">
+                                <i class="fa-solid fa-plus"></i>
+                            </span>
+                            Levantar Pedido
+                        </h3>
+                        <!-- Selector compacto de día por si se anota otro día -->
+                        <select id="orderDay" onchange="onFormDayChange()"
+                            class="text-xs font-bold px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer">
+                            <option value="Lunes">Lunes</option>
+                            <option value="Martes">Martes</option>
+                            <option value="Miércoles">Miércoles</option>
+                            <option value="Jueves">Jueves</option>
+                            <option value="Viernes">Viernes</option>
+                            <option value="Sábado">Sábado</option>
+                            <option value="Domingo">Domingo</option>
+                        </select>
+                    </div>
+
+                    <form id="orderForm" class="space-y-4">
+                        <!-- Nombre del Cliente con Autocompletado -->
+                        <div>
+                            <label for="clientName" class="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1.5">
+                                Nombre del Cliente *
+                            </label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                                    <i class="fa-solid fa-user"></i>
+                                </span>
+                                <input type="text" id="clientName" list="clientsDatalist" required autocomplete="off"
+                                    placeholder="Ej. Carlos Mendoza"
+                                    class="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-base sm:text-sm font-semibold transition">
+                                <datalist id="clientsDatalist"></datalist>
+                            </div>
+                        </div>
+
+                        <!-- Comida y Precio -->
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                            <div class="sm:col-span-7">
+                                <label for="foodDesc" class="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1.5">
+                                    Comida / Platillo *
+                                </label>
+                                <input type="text" id="foodDesc" required
+                                    placeholder="Ej. Pollo asado con tajadas"
+                                    class="w-full px-3.5 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-base sm:text-sm transition">
+                            </div>
+                            <div class="sm:col-span-5">
+                                <label for="foodPrice" class="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1.5">
+                                    Precio Comida *
+                                </label>
+                                <div class="relative">
+                                    <span class="currency-label absolute inset-y-0 left-0 pl-3 flex items-center text-slate-500 font-bold text-xs">C$</span>
+                                    <input type="number" id="foodPrice" step="0.01" min="0" required inputmode="decimal" placeholder="0.00"
+                                        class="w-full pl-8 pr-3 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-base sm:text-sm font-extrabold text-slate-900 transition">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Toggle y Precio de Refresco -->
+                        <div class="bg-sky-50/90 border border-sky-200 rounded-xl p-3.5 space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <label class="flex items-center gap-2.5 cursor-pointer select-none">
+                                    <input type="checkbox" id="includeDrink" checked
+                                        class="w-5 h-5 text-blue-600 rounded-md border-slate-300 focus:ring-blue-500 cursor-pointer">
+                                    <span class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+                                        <i class="fa-solid fa-glass-water text-sky-600"></i> Incluir Refresco
+                                    </span>
+                                </label>
+                                <span class="text-[11px] text-sky-700 font-semibold bg-sky-100 px-2 py-0.5 rounded-md">
+                                    Recuerda precio
+                                </span>
+                            </div>
+
+                            <div id="drinkPriceWrapper" class="flex items-center justify-between gap-3 pt-1">
+                                <span class="text-xs font-medium text-slate-600">Precio del refresco:</span>
+                                <div class="relative w-28">
+                                    <span class="currency-label absolute inset-y-0 left-0 pl-2.5 flex items-center text-slate-500 font-bold text-xs">C$</span>
+                                    <input type="number" id="drinkPrice" step="0.01" min="0" value="25" inputmode="decimal"
+                                        class="w-full pl-8 pr-3 py-2 rounded-lg border border-sky-300 focus:ring-2 focus:ring-sky-500 outline-none text-sm font-extrabold text-right bg-white text-slate-900">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Total Calculado del Pedido -->
+                        <div class="bg-slate-900 text-white rounded-xl p-4 flex items-center justify-between shadow-inner">
+                            <div>
+                                <span class="text-[11px] text-slate-400 block uppercase tracking-wider font-bold">Total del Pedido</span>
+                                <span id="formBreakdownText" class="text-xs text-slate-300">Comida C$0.00 + Refresco C$25.00</span>
+                            </div>
+                            <div class="text-right">
+                                <span id="formLiveTotal" class="text-2xl font-extrabold text-emerald-400">C$25.00</span>
+                            </div>
+                        </div>
+
+                        <!-- Botón Grande Táctil -->
+                        <button type="submit"
+                            class="w-full py-3.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-bold text-base sm:text-sm shadow-md shadow-blue-600/25 transition flex items-center justify-center gap-2 cursor-pointer">
+                            <i class="fa-solid fa-check-circle text-lg"></i>
+                            <span>Guardar Pedido</span>
+                        </button>
+                    </form>
+                </div>
+
+                <!-- COLUMNA DERECHA: (A) Pedidos Levantados Hoy + (B) Saldo Pendiente Acumulado por Cliente -->
+                <div class="lg:col-span-7 space-y-6">
+
+                    <!-- BLOQUE A: Pedidos Levantados Hoy -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5">
+                        <div class="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
+                            <div>
+                                <h3 id="todayListHeader" class="text-base font-bold text-slate-900 flex items-center gap-2">
+                                    <i class="fa-solid fa-clipboard-check text-blue-600"></i>
+                                    <span>Pedidos levantados hoy</span>
+                                </h3>
+                                <p class="text-xs text-slate-500">Edita o elimina rápido si hubo algún error al anotar.</p>
+                            </div>
+                            <span id="todayOrdersCountBadge" class="px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-xs font-bold">
+                                0 pedidos
+                            </span>
+                        </div>
+
+                        <div id="todayQuickOrdersList" class="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                            <!-- Generado dinámicamente -->
+                        </div>
+                    </div>
+
+                    <!-- BLOQUE B: Saldo Pendiente Acumulado por Cliente (Cobro del Viernes) -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
+                            <div>
+                                <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                                    <i class="fa-solid fa-wallet text-emerald-600"></i>
+                                    <span>Saldo Pendiente por Cliente (Viernes)</span>
+                                </h3>
+                                <p class="text-xs text-slate-500">Suma automática acumulada de comidas y refrescos hasta hoy.</p>
+                            </div>
+                            <button onclick="switchMainTab('friday')" class="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 self-start sm:self-auto cursor-pointer">
+                                <span>Ver detalle completo</span>
+                                <i class="fa-solid fa-arrow-right"></i>
+                            </button>
+                        </div>
+
+                        <div id="todayQuickBalancesList" class="space-y-3">
+                            <!-- Generado dinámicamente -->
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- PESTAÑA 2: COBRO DEL VIERNES (DETALLE COMPLETO DE CIERRE DE SEMANA)    -->
+        <!-- ===================================================================== -->
+        <section id="tabFriday" class="hidden space-y-6 fade-in">
+            <!-- Tarjetas KPI de Cierre -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Cobro Viernes (Lun-Vie)</p>
+                        <p id="kpiFridayTotal" class="text-2xl sm:text-3xl font-extrabold text-emerald-600 mt-1">C$0.00</p>
+                        <p class="text-xs text-slate-500 mt-1">Acumulado semana laboral</p>
+                    </div>
+                    <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl">
+                        <i class="fa-solid fa-hand-holding-dollar"></i>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Total General (7 Días)</p>
+                        <p id="kpiWeekTotal" class="text-2xl sm:text-3xl font-extrabold text-slate-800 mt-1">C$0.00</p>
+                        <p id="kpiOrdersCount" class="text-xs text-slate-500 mt-1">0 pedidos registrados</p>
+                    </div>
+                    <div class="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl">
+                        <i class="fa-solid fa-receipt"></i>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Comidas vs Refrescos</p>
+                        <div class="flex items-baseline gap-2 mt-1">
+                            <span id="kpiFoodTotal" class="text-lg font-bold text-slate-800">C$0.00</span>
+                            <span class="text-xs text-slate-400">/</span>
+                            <span id="kpiDrinkTotal" class="text-lg font-bold text-sky-600">C$0.00</span>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-1">Desglose de consumo</p>
+                    </div>
+                    <div class="w-12 h-12 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center text-xl">
+                        <i class="fa-solid fa-bottle-water"></i>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Clientes con Saldo</p>
+                        <p id="kpiClientsCount" class="text-2xl sm:text-3xl font-extrabold text-indigo-600 mt-1">0</p>
+                        <p class="text-xs text-slate-500 mt-1">Pendientes por liquidar</p>
+                    </div>
+                    <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-xl">
+                        <i class="fa-solid fa-users"></i>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Panel Detallado por Cliente -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5 sm:p-6 space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-900">Cuenta Semanal Detallada por Cliente</h3>
+                        <p class="text-xs text-slate-500">Suma automática de comidas y refrescos para cobrar el viernes.</p>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-semibold">
+                            <button id="filterLunVieBtn" onclick="setWeekScope('lun-vie')"
+                                class="px-3 py-1.5 rounded-lg bg-white text-blue-700 shadow-xs transition cursor-pointer">
+                                Lun - Vie
+                            </button>
+                            <button id="filterAllWeekBtn" onclick="setWeekScope('all')"
+                                class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer">
+                                Toda la semana
+                            </button>
+                        </div>
+                        <button onclick="exportSummaryText()" class="px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer">
+                            <i class="fa-solid fa-copy"></i>
+                            <span>Copiar Reporte</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Buscador rápido de cliente -->
+                <div class="relative">
+                    <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                        <i class="fa-solid fa-magnifying-glass text-sm"></i>
+                    </span>
+                    <input type="text" id="searchClientInput" oninput="renderAll()"
+                        placeholder="Buscar cliente por nombre..."
+                        class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none text-sm transition">
+                </div>
+
+                <!-- Contenedor de Tarjetas por Cliente -->
+                <div id="clientsSummaryGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <!-- Generado dinámicamente -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- PESTAÑA 3: HISTORIAL POR DÍA                                          -->
+        <!-- ===================================================================== -->
+        <section id="tabHistory" class="hidden space-y-5 fade-in">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5 sm:p-6 space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-900">Historial de Pedidos por Día</h3>
+                        <p class="text-xs text-slate-500">Consulta, edita o elimina pedidos de cualquier día de la semana.</p>
+                    </div>
+                    <div id="dayTotalBadge" class="px-3.5 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-sm font-bold self-start sm:self-auto">
+                        Total del día: C$0.00
+                    </div>
+                </div>
+
+                <!-- Selector de Días -->
+                <div id="dayTabsContainer" class="flex flex-wrap gap-1.5 pb-2">
+                    <!-- Generado dinámicamente -->
+                </div>
+
+                <!-- Lista de Pedidos del Día Seleccionado -->
+                <div id="dailyOrdersList" class="space-y-3">
+                    <!-- Generado dinámicamente -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- PESTAÑA 4: RESPALDO Y CONFIGURACIÓN (SEGURIDAD EN IPHONE)             -->
+        <!-- ===================================================================== -->
+        <section id="tabBackup" class="hidden space-y-6 fade-in">
+            <div class="max-w-2xl mx-auto space-y-6">
+                <!-- Exportar / Copiar Respaldo -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5 sm:p-6 space-y-4">
+                    <div class="flex items-start gap-3.5">
+                        <div class="w-11 h-11 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center text-xl shrink-0">
+                            <i class="fa-solid fa-shield-halved"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-bold text-slate-900">Respaldo de Datos (iPhone / Navegador)</h3>
+                            <p class="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                                Tus pedidos se guardan automáticamente en este dispositivo. Usa estas opciones para guardar una copia de seguridad o pasar tus cuentas a otro teléfono.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                        <button onclick="copyBackupJSON()"
+                            class="py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow-xs transition flex items-center justify-center gap-2 cursor-pointer">
+                            <i class="fa-solid fa-copy"></i>
+                            <span>Copiar Código de Respaldo</span>
+                        </button>
+                        <button onclick="downloadBackupFile()"
+                            class="py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-bold shadow-xs transition flex items-center justify-center gap-2 cursor-pointer">
+                            <i class="fa-solid fa-download"></i>
+                            <span>Descargar Archivo (.json)</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Restaurar Respaldo -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5 sm:p-6 space-y-4">
+                    <h4 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                        <i class="fa-solid fa-upload text-emerald-600"></i>
+                        <span>Restaurar Copia de Seguridad</span>
+                    </h4>
+                    <p class="text-xs text-slate-500">
+                        Pega aquí el código de respaldo copiado previamente o selecciona un archivo <code class="bg-slate-100 px-1.5 py-0.5 rounded text-slate-700">.json</code> para recuperar tus pedidos.
+                    </p>
+
+                    <textarea id="restoreJsonInput" rows="4"
+                        placeholder='Pega aquí el código de respaldo (ej. [{"id":...}])'
+                        class="w-full p-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none text-xs font-mono bg-slate-50"></textarea>
+
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                        <label class="px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer">
+                            <i class="fa-solid fa-folder-open text-blue-600"></i>
+                            <span>Cargar desde archivo .json</span>
+                            <input type="file" id="backupFileInput" accept=".json,application/json" onchange="handleBackupFileUpload(event)" class="hidden">
+                        </label>
+
+                        <button onclick="restoreFromTextarea()"
+                            class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition flex items-center justify-center gap-2 cursor-pointer">
+                            <i class="fa-solid fa-check"></i>
+                            <span>Restaurar Datos</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Reiniciar Semana -->
+                <div class="bg-rose-50/70 rounded-2xl border border-rose-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h4 class="text-sm font-bold text-rose-900">Reiniciar Semana Completa</h4>
+                        <p class="text-xs text-rose-700 mt-0.5">Borra todos los pedidos registrados para empezar una nueva semana desde cero.</p>
+                    </div>
+                    <button onclick="confirmNewWeek()"
+                        class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs transition shrink-0 cursor-pointer">
+                        <i class="fa-solid fa-trash-can mr-1"></i> Limpiar Todo
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        // ==========================================
+        // ESTADO Y CONFIGURACIÓN INICIAL
+        // ==========================================
+        const STORAGE_KEY = 'credit_food_orders_v1';
+        const DEFAULT_DRINK_KEY = 'credit_food_default_drink_v1';
+        const CURRENCY_KEY = 'credit_food_currency_v1';
+
+        const DAYS_ORDER = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+        const WORK_DAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'];
+
+        let orders = [];
+        let currencySymbol = 'C$';
+        let selectedHistoryDay = getTodayDayName();
+        let weekScope = 'lun-vie'; // 'lun-vie' | 'all'
+        let currentMainTab = 'today'; // 'today' | 'friday' | 'history' | 'backup'
+
+        // ==========================================
+        // UTILIDADES DE FECHA Y FORMATO
+        // ==========================================
+        function getTodayDayName() {
+            const jsDay = new Date().getDay();
+            const map = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+            return map[jsDay] || 'Lunes';
+        }
+
+        function updateHeaderAndTodayBanner() {
+            const now = new Date();
+            const dayName = getTodayDayName();
+            const dayNum = now.getDate();
+
+            const fullDateStr = now.toLocaleDateString('es-NI', {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric'
+            });
+
+            document.getElementById('headerDateSubtitle').textContent = fullDateStr.charAt(0).toUpperCase() + fullDateStr.slice(1);
+            document.getElementById('todayBadgeShort').textContent = dayName.substring(0, 3).toUpperCase();
+            document.getElementById('todayBadgeNum').textContent = dayNum;
+            document.getElementById('todayBannerTitle').textContent = `Pedido de Hoy: ${dayName}`;
+            document.getElementById('todayBannerFullDate').textContent = fullDateStr;
+        }
+
+        function formatCurrency(amount) {
+            const num = parseFloat(amount) || 0;
+            return currencySymbol + num.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function changeCurrency(newSymbol) {
+            currencySymbol = newSymbol;
+            localStorage.setItem(CURRENCY_KEY, newSymbol);
+            document.querySelectorAll('.currency-label').forEach(el => {
+                el.textContent = newSymbol;
+            });
+            updateLiveFormTotal();
+            renderAll();
+            showToast(`Moneda cambiada a ${newSymbol}`, 'info');
+        }
+
+        function normalizeClientKey(name) {
+            return name.trim().toLowerCase().replace(/\s+/g, ' ');
+        }
+
+        function formatDisplayName(name) {
+            return name
+                .trim()
+                .replace(/\s+/g, ' ')
+                .split(' ')
+                .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+                .join(' ');
+        }
+
+        // ==========================================
+        // PERSISTENCIA EN LOCALSTORAGE
+        // ==========================================
+        function loadData() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    orders = JSON.parse(raw);
+                }
+                const savedDrinkPrice = localStorage.getItem(DEFAULT_DRINK_KEY);
+                if (savedDrinkPrice !== null) {
+                    document.getElementById('drinkPrice').value = savedDrinkPrice;
+                }
+                const savedCurrency = localStorage.getItem(CURRENCY_KEY);
+                if (savedCurrency) {
+                    currencySymbol = savedCurrency;
+                    document.getElementById('currencySelect').value = savedCurrency;
+                    document.querySelectorAll('.currency-label').forEach(el => {
+                        el.textContent = savedCurrency;
+                    });
+                }
+            } catch (e) {
+                console.error('Error cargando datos:', e);
+                orders = [];
+            }
+        }
+
+        function saveData() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(orders));
+            } catch (e) {
+                showToast('Error al guardar en el navegador', 'error');
+            }
+        }
+
+        // ==========================================
+        // NOTIFICACIONES Y MODALES PERSONALIZADOS
+        // ==========================================
+        let toastTimeout;
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            const content = document.getElementById('toastContent');
+            const icon = document.getElementById('toastIcon');
+            const msg = document.getElementById('toastMessage');
+
+            msg.textContent = message;
+
+            if (type === 'success') {
+                content.className = 'flex items-center gap-3 px-4 py-3.5 rounded-2xl shadow-xl text-white font-medium text-sm bg-emerald-600';
+                icon.className = 'fa-solid fa-circle-check text-lg';
+            } else if (type === 'info') {
+                content.className = 'flex items-center gap-3 px-4 py-3.5 rounded-2xl shadow-xl text-white font-medium text-sm bg-blue-600';
+                icon.className = 'fa-solid fa-circle-info text-lg';
+            } else {
+                content.className = 'flex items-center gap-3 px-4 py-3.5 rounded-2xl shadow-xl text-white font-medium text-sm bg-rose-600';
+                icon.className = 'fa-solid fa-circle-exclamation text-lg';
+            }
+
+            toast.classList.remove('hidden');
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('translate-y-2', 'opacity-0');
+                setTimeout(() => toast.classList.add('hidden'), 300);
+            }, 3000);
+        }
+
+        function openConfirmModal({ title, message, confirmText = 'Confirmar', isDanger = false, onConfirm }) {
+            const modal = document.getElementById('confirmModal');
+            document.getElementById('modalTitle').textContent = title;
+            document.getElementById('modalMessage').textContent = message;
+
+            const confirmBtn = document.getElementById('modalConfirmBtn');
+            const cancelBtn = document.getElementById('modalCancelBtn');
+            const iconBg = document.getElementById('modalIconBg');
+            const icon = document.getElementById('modalIcon');
+
+            confirmBtn.textContent = confirmText;
+
+            if (isDanger) {
+                confirmBtn.className = 'px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 transition shadow-sm cursor-pointer';
+                iconBg.className = 'w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0';
+                icon.className = 'fa-solid fa-triangle-exclamation text-lg';
+            } else {
+                confirmBtn.className = 'px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 transition shadow-sm cursor-pointer';
+                iconBg.className = 'w-10 h-10 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0';
+                icon.className = 'fa-solid fa-check-double text-lg';
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            const close = () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            };
+
+            cancelBtn.onclick = close;
+            confirmBtn.onclick = () => {
+                close();
+                onConfirm();
+            };
+        }
+
+        // ==========================================
+        // NAVEGACIÓN ENTRE LAS 4 PESTAÑAS PRINCIPALES
+        // ==========================================
+        function switchMainTab(tabName) {
+            currentMainTab = tabName;
+
+            const tabs = ['today', 'friday', 'history', 'backup'];
+            tabs.forEach(t => {
+                const section = document.getElementById('tab' + t.charAt(0).toUpperCase() + t.slice(1));
+                const deskBtn = document.getElementById('deskTab' + t.charAt(0).toUpperCase() + t.slice(1));
+                const mobBtn = document.getElementById('mobTab' + t.charAt(0).toUpperCase() + t.slice(1));
+
+                if (t === tabName) {
+                    section.classList.remove('hidden');
+                    if (deskBtn) deskBtn.className = 'nav-tab-desktop-active px-4 py-2 rounded-xl border text-sm transition flex items-center gap-2 cursor-pointer';
+                    if (mobBtn) mobBtn.className = 'nav-tab-active flex flex-col items-center justify-center gap-1 text-[11px] transition cursor-pointer';
+                } else {
+                    section.classList.add('hidden');
+                    if (deskBtn) deskBtn.className = 'text-slate-600 hover:bg-slate-100 px-4 py-2 rounded-xl border border-transparent text-sm font-medium transition flex items-center gap-2 cursor-pointer';
+                    if (mobBtn) mobBtn.className = 'text-slate-500 flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition cursor-pointer';
+                }
+            });
+
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // ==========================================
+        // LÓGICA DEL FORMULARIO DE REGISTRO
+        // ==========================================
+        function onFormDayChange() {
+            renderTodayTab();
+        }
+
+        function updateLiveFormTotal() {
+            const foodPrice = parseFloat(document.getElementById('foodPrice').value) || 0;
+            const includeDrink = document.getElementById('includeDrink').checked;
+            const drinkPrice = includeDrink ? (parseFloat(document.getElementById('drinkPrice').value) || 0) : 0;
+            const total = foodPrice + drinkPrice;
+
+            document.getElementById('formLiveTotal').textContent = formatCurrency(total);
+            document.getElementById('formBreakdownText').textContent = includeDrink
+                ? `Comida ${formatCurrency(foodPrice)} + Refresco ${formatCurrency(drinkPrice)}`
+                : `Solo Comida ${formatCurrency(foodPrice)} (Sin refresco)`;
+
+            const wrapper = document.getElementById('drinkPriceWrapper');
+            if (includeDrink) {
+                wrapper.classList.remove('opacity-40', 'pointer-events-none');
+            } else {
+                wrapper.classList.add('opacity-40', 'pointer-events-none');
+            }
+        }
+
+        document.getElementById('foodPrice').addEventListener('input', updateLiveFormTotal);
+        document.getElementById('includeDrink').addEventListener('change', updateLiveFormTotal);
+        document.getElementById('drinkPrice').addEventListener('input', () => {
+            const val = document.getElementById('drinkPrice').value;
+            localStorage.setItem(DEFAULT_DRINK_KEY, val);
+            updateLiveFormTotal();
+        });
+
+        document.getElementById('orderForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            const rawName = document.getElementById('clientName').value;
+            const day = document.getElementById('orderDay').value;
+            const foodDesc = document.getElementById('foodDesc').value.trim();
+            const foodPrice = parseFloat(document.getElementById('foodPrice').value) || 0;
+            const hasDrink = document.getElementById('includeDrink').checked;
+            const drinkPrice = hasDrink ? (parseFloat(document.getElementById('drinkPrice').value) || 0) : 0;
+
+            if (!rawName.trim() || !foodDesc) {
+                showToast('Completa el nombre del cliente y la comida', 'error');
+                return;
+            }
+
+            const normKey = normalizeClientKey(rawName);
+            const existingOrder = orders.find(o => normalizeClientKey(o.clientName) === normKey);
+            const finalClientName = existingOrder ? existingOrder.clientName : formatDisplayName(rawName);
+
+            const newOrder = {
+                id: Date.now().toString() + Math.random().toString(36).substring(2, 6),
+                clientName: finalClientName,
+                day: day,
+                foodDesc: foodDesc,
+                foodPrice: foodPrice,
+                hasDrink: hasDrink && drinkPrice > 0,
+                drinkPrice: hasDrink ? drinkPrice : 0,
+                total: foodPrice + (hasDrink ? drinkPrice : 0),
+                createdAt: new Date().toISOString()
+            };
+
+            orders.push(newOrder);
+            saveData();
+
+            document.getElementById('clientName').value = '';
+            document.getElementById('foodDesc').value = '';
+            document.getElementById('foodPrice').value = '';
+            document.getElementById('clientName').focus();
+
+            selectedHistoryDay = day;
+
+            updateLiveFormTotal();
+            renderAll();
+            showToast(`Pedido agregado a ${finalClientName} (${formatCurrency(newOrder.total)})`);
+        });
+
+        // ==========================================
+        // EDICIÓN Y ELIMINACIÓN DE PEDIDOS
+        // ==========================================
+        function openEditModal(orderId) {
+            const order = orders.find(o => o.id === orderId);
+            if (!order) return;
+
+            document.getElementById('editOrderId').value = order.id;
+            document.getElementById('editClientName').value = order.clientName;
+            document.getElementById('editDay').value = order.day;
+            document.getElementById('editFoodDesc').value = order.foodDesc;
+            document.getElementById('editFoodPrice').value = order.foodPrice;
+            document.getElementById('editHasDrink').checked = order.hasDrink;
+            document.getElementById('editDrinkPrice').value = order.drinkPrice || document.getElementById('drinkPrice').value || 25;
+
+            const modal = document.getElementById('editModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeEditModal() {
+            const modal = document.getElementById('editModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        document.getElementById('editOrderForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const id = document.getElementById('editOrderId').value;
+            const idx = orders.findIndex(o => o.id === id);
+            if (idx === -1) return;
+
+            const rawName = document.getElementById('editClientName').value;
+            const day = document.getElementById('editDay').value;
+            const foodDesc = document.getElementById('editFoodDesc').value.trim();
+            const foodPrice = parseFloat(document.getElementById('editFoodPrice').value) || 0;
+            const hasDrink = document.getElementById('editHasDrink').checked;
+            const drinkPrice = hasDrink ? (parseFloat(document.getElementById('editDrinkPrice').value) || 0) : 0;
+
+            orders[idx] = {
+                ...orders[idx],
+                clientName: formatDisplayName(rawName),
+                day,
+                foodDesc,
+                foodPrice,
+                hasDrink: hasDrink && drinkPrice > 0,
+                drinkPrice: hasDrink ? drinkPrice : 0,
+                total: foodPrice + (hasDrink ? drinkPrice : 0)
+            };
+
+            saveData();
+            closeEditModal();
+            renderAll();
+            showToast('Pedido actualizado correctamente');
+        });
+
+        function deleteOrder(orderId) {
+            openConfirmModal({
+                title: 'Eliminar pedido',
+                message: '¿Deseas eliminar este pedido de la lista? Se descontará automáticamente de la cuenta del cliente.',
+                confirmText: 'Sí, eliminar',
+                isDanger: true,
+                onConfirm: () => {
+                    orders = orders.filter(o => o.id !== orderId);
+                    saveData();
+                    renderAll();
+                    showToast('Pedido eliminado', 'info');
+                }
+            });
+        }
+
+        // ==========================================
+        // LIQUIDACIÓN POR CLIENTE Y NUEVA SEMANA
+        // ==========================================
+        function settleClientAccount(clientNormKey, displayName, forceScope = null) {
+            const activeScope = forceScope || weekScope;
+            const scopeLabel = activeScope === 'lun-vie' ? 'de Lunes a Viernes' : 'de toda la semana';
+            openConfirmModal({
+                title: `Liquidar cuenta de ${displayName}`,
+                message: `¿Confirmas que ${displayName} ya pagó su cuenta ${scopeLabel}? Se limpiarán sus pedidos correspondientes.`,
+                confirmText: 'Marcar como Pagado',
+                isDanger: false,
+                onConfirm: () => {
+                    orders = orders.filter(o => {
+                        const isSameClient = normalizeClientKey(o.clientName) === clientNormKey;
+                        if (!isSameClient) return true;
+                        if (activeScope === 'lun-vie') {
+                            return !WORK_DAYS.includes(o.day);
+                        }
+                        return false;
+                    });
+                    saveData();
+                    renderAll();
+                    showToast(`¡Cuenta de ${displayName} liquidada!`);
+                }
+            });
+        }
+
+        function confirmNewWeek() {
+            if (orders.length === 0) {
+                showToast('No hay pedidos registrados para limpiar', 'info');
+                return;
+            }
+            openConfirmModal({
+                title: 'Iniciar Nueva Semana',
+                message: 'Se borrarán TODOS los pedidos de todos los clientes para comenzar una semana en blanco. ¿Deseas continuar?',
+                confirmText: 'Limpiar Todo',
+                isDanger: true,
+                onConfirm: () => {
+                    orders = [];
+                    saveData();
+                    renderAll();
+                    showToast('Semana reiniciada correctamente', 'info');
+                }
+            });
+        }
+
+        // ==========================================
+        // COPIAR DESGLOSE PARA WHATSAPP / REPORTE
+        // ==========================================
+        function copyToClipboardFallback(text) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast('Resumen copiado al portapapeles para enviar');
+            } catch (err) {
+                showToast('No se pudo copiar automáticamente', 'error');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        function copyClientWhatsApp(clientNormKey, forceScope = null) {
+            const activeScope = forceScope || weekScope;
+            const allowedDays = activeScope === 'lun-vie' ? WORK_DAYS : DAYS_ORDER;
+            const clientOrders = orders.filter(o =>
+                normalizeClientKey(o.clientName) === clientNormKey && allowedDays.includes(o.day)
+            );
+
+            if (clientOrders.length === 0) return;
+
+            const clientName = clientOrders[0].clientName;
+            clientOrders.sort((a, b) => DAYS_ORDER.indexOf(a.day) - DAYS_ORDER.indexOf(b.day));
+
+            let totalFood = 0;
+            let totalDrink = 0;
+            let grandTotal = 0;
+
+            let lines = [];
+            lines.push(`*RESUMEN DE COMIDAS - ${clientName.toUpperCase()}*`);
+            lines.push(`Periodo: ${activeScope === 'lun-vie' ? 'Lunes a Viernes' : 'Semana Completa'}`);
+            lines.push(`----------------------------`);
+
+            clientOrders.forEach(o => {
+                totalFood += o.foodPrice;
+                totalDrink += o.drinkPrice;
+                grandTotal += o.total;
+                const drinkTxt = o.hasDrink && o.drinkPrice > 0 ? ` + Refresco (${formatCurrency(o.drinkPrice)})` : '';
+                lines.push(`• *${o.day}:* ${o.foodDesc} (${formatCurrency(o.foodPrice)})${drinkTxt} = *${formatCurrency(o.total)}*`);
+            });
+
+            lines.push(`----------------------------`);
+            lines.push(`Comidas: ${formatCurrency(totalFood)}`);
+            lines.push(`Refrescos: ${formatCurrency(totalDrink)}`);
+            lines.push(`*TOTAL A PAGAR VIERNES: ${formatCurrency(grandTotal)}*`);
+
+            copyToClipboardFallback(lines.join('\n'));
+        }
+
+        function exportSummaryText() {
+            const allowedDays = weekScope === 'lun-vie' ? WORK_DAYS : DAYS_ORDER;
+            const filtered = orders.filter(o => allowedDays.includes(o.day));
+
+            if (filtered.length === 0) {
+                showToast('No hay datos para exportar en este periodo', 'info');
+                return;
+            }
+
+            const grouped = groupOrdersByClient(filtered);
+            let lines = [];
+            lines.push(`*REPORTE GENERAL DE COBRO (${weekScope === 'lun-vie' ? 'LUN-VIE' : 'SEMANA COMPLETA'})*`);
+            lines.push(`====================================`);
+
+            let totalGlobal = 0;
+            grouped.forEach(c => {
+                totalGlobal += c.grandTotal;
+                lines.push(`👤 *${c.displayName}*: ${formatCurrency(c.grandTotal)} (${c.orders.length} pedidos | Comida: ${formatCurrency(c.totalFood)}, Refresco: ${formatCurrency(c.totalDrink)})`);
+            });
+
+            lines.push(`====================================`);
+            lines.push(`*TOTAL GENERAL POR COBRAR: ${formatCurrency(totalGlobal)}*`);
+
+            copyToClipboardFallback(lines.join('\n'));
+        }
+
+        // ==========================================
+        // RESPALDO Y RESTAURACIÓN (JSON)
+        // ==========================================
+        function copyBackupJSON() {
+            const jsonStr = JSON.stringify(orders);
+            copyToClipboardFallback(jsonStr);
+            showToast('Código de respaldo copiado al portapapeles');
+        }
+
+        function downloadBackupFile() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(orders, null, 2));
+            const downloadAnchor = document.createElement('a');
+            const dateTag = new Date().toISOString().slice(0, 10);
+            downloadAnchor.setAttribute("href", dataStr);
+            downloadAnchor.setAttribute("download", `respaldo-comidas-${dateTag}.json`);
+            document.body.appendChild(downloadAnchor);
+            downloadAnchor.click();
+            downloadAnchor.remove();
+            showToast('Archivo de respaldo descargado');
+        }
+
+        function applyRestoredData(parsed) {
+            if (!Array.isArray(parsed)) {
+                showToast('El formato del respaldo no es válido', 'error');
+                return;
+            }
+            openConfirmModal({
+                title: 'Restaurar Copia de Seguridad',
+                message: `Se encontraron ${parsed.length} pedidos en el respaldo. ¿Deseas reemplazar los datos actuales con esta copia?`,
+                confirmText: 'Sí, Restaurar',
+                isDanger: false,
+                onConfirm: () => {
+                    orders = parsed;
+                    saveData();
+                    renderAll();
+                    document.getElementById('restoreJsonInput').value = '';
+                    showToast(`¡${orders.length} pedidos restaurados con éxito!`);
+                }
+            });
+        }
+
+        function restoreFromTextarea() {
+            const raw = document.getElementById('restoreJsonInput').value.trim();
+            if (!raw) {
+                showToast('Pega primero el código de respaldo en el cuadro', 'error');
+                return;
+            }
+            try {
+                const parsed = JSON.parse(raw);
+                applyRestoredData(parsed);
+            } catch (e) {
+                showToast('El código pegado no tiene un formato JSON válido', 'error');
+            }
+        }
+
+        function handleBackupFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    applyRestoredData(parsed);
+                } catch (err) {
+                    showToast('No se pudo leer el archivo seleccionado', 'error');
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        // ==========================================
+        // FILTROS Y AGRUPACIÓN
+        // ==========================================
+        function setWeekScope(scope) {
+            weekScope = scope;
+            const lunVieBtn = document.getElementById('filterLunVieBtn');
+            const allBtn = document.getElementById('filterAllWeekBtn');
+
+            if (scope === 'lun-vie') {
+                lunVieBtn.className = 'px-3 py-1.5 rounded-lg bg-white text-blue-700 shadow-xs transition cursor-pointer';
+                allBtn.className = 'px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer';
+            } else {
+                allBtn.className = 'px-3 py-1.5 rounded-lg bg-white text-blue-700 shadow-xs transition cursor-pointer';
+                lunVieBtn.className = 'px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer';
+            }
+            renderAll();
+        }
+
+        function selectHistoryDay(day) {
+            selectedHistoryDay = day;
+            renderDailyView();
+        }
+
+        function groupOrdersByClient(orderList) {
+            const map = new Map();
+
+            orderList.forEach(order => {
+                const key = normalizeClientKey(order.clientName);
+                if (!map.has(key)) {
+                    map.set(key, {
+                        normKey: key,
+                        displayName: order.clientName,
+                        orders: [],
+                        totalFood: 0,
+                        totalDrink: 0,
+                        grandTotal: 0
+                    });
+                }
+                const entry = map.get(key);
+                entry.orders.push(order);
+                entry.totalFood += order.foodPrice;
+                entry.totalDrink += order.drinkPrice;
+                entry.grandTotal += order.total;
+            });
+
+            const result = Array.from(map.values());
+            result.forEach(client => {
+                client.orders.sort((a, b) => DAYS_ORDER.indexOf(a.day) - DAYS_ORDER.indexOf(b.day));
+            });
+
+            return result.sort((a, b) => b.grandTotal - a.grandTotal);
+        }
+
+        function updateDatalist() {
+            const datalist = document.getElementById('clientsDatalist');
+            const uniqueNames = new Map();
+            orders.forEach(o => {
+                const key = normalizeClientKey(o.clientName);
+                if (!uniqueNames.has(key)) {
+                    uniqueNames.set(key, o.clientName);
+                }
+            });
+
+            datalist.innerHTML = Array.from(uniqueNames.values())
+                .sort()
+                .map(name => `<option value="${name}">`)
+                .join('');
+        }
+
+        // ==========================================
+        // RENDERIZADO DE LA PESTAÑA PRINCIPAL: HOY Y SALDOS
+        // ==========================================
+        function renderTodayTab() {
+            const activeFormDay = document.getElementById('orderDay').value || getTodayDayName();
+            const isRealToday = activeFormDay === getTodayDayName();
+
+            // 1. Pedidos levantados en el día seleccionado (Hoy por defecto)
+            const todaysOrders = orders.filter(o => o.day === activeFormDay);
+            const todaysTotal = todaysOrders.reduce((acc, o) => acc + o.total, 0);
+
+            document.getElementById('todayTabDayTotal').textContent = formatCurrency(todaysTotal);
+            document.getElementById('todayListHeader').innerHTML = `
+                <i class="fa-solid fa-clipboard-check text-blue-600"></i>
+                <span>Pedidos levantados ${isRealToday ? 'hoy (' + activeFormDay + ')' : 'el ' + activeFormDay}</span>
+            `;
+            document.getElementById('todayOrdersCountBadge').textContent = `${todaysOrders.length} ${todaysOrders.length === 1 ? 'pedido' : 'pedidos'}`;
+
+            const quickOrdersContainer = document.getElementById('todayQuickOrdersList');
+            if (todaysOrders.length === 0) {
+                quickOrdersContainer.innerHTML = `
+                    <div class="py-6 px-4 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                        <p class="text-xs font-semibold text-slate-600">Aún no hay pedidos anotados para ${activeFormDay}.</p>
+                        <p class="text-[11px] text-slate-400 mt-0.5">Usa el formulario para levantar el primer pedido del día.</p>
+                    </div>
+                `;
+            } else {
+                // Mostrar los más recientes arriba
+                const reversedToday = [...todaysOrders].reverse();
+                quickOrdersContainer.innerHTML = reversedToday.map(o => `
+                    <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/60 hover:bg-white transition flex items-center justify-between gap-2">
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-2">
+                                <span class="font-bold text-slate-900 text-sm truncate">${o.clientName}</span>
+                                ${o.hasDrink && o.drinkPrice > 0
+                                    ? `<span class="text-[10px] font-bold text-sky-700 bg-sky-100 px-1.5 py-0.5 rounded shrink-0">+ Refresco</span>`
+                                    : ''
+                                }
+                            </div>
+                            <p class="text-xs text-slate-600 truncate mt-0.5">
+                                ${o.foodDesc} (${formatCurrency(o.foodPrice)})${o.hasDrink && o.drinkPrice > 0 ? ` + ${formatCurrency(o.drinkPrice)}` : ''}
+                            </p>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span class="font-extrabold text-slate-900 text-sm">${formatCurrency(o.total)}</span>
+                            <button onclick="openEditModal('${o.id}')" title="Editar"
+                                class="w-8 h-8 rounded-lg bg-white border border-slate-200 hover:border-blue-300 text-slate-600 hover:text-blue-600 flex items-center justify-center transition cursor-pointer">
+                                <i class="fa-solid fa-pen text-[11px]"></i>
+                            </button>
+                            <button onclick="deleteOrder('${o.id}')" title="Eliminar"
+                                class="w-8 h-8 rounded-lg bg-white border border-slate-200 hover:border-rose-300 text-slate-600 hover:text-rose-600 flex items-center justify-center transition cursor-pointer">
+                                <i class="fa-solid fa-trash text-[11px]"></i>
+                            </button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            // 2. Saldo Pendiente Acumulado por Cliente (Cobro del Viernes Lun-Vie)
+            const fridayOrders = orders.filter(o => WORK_DAYS.includes(o.day));
+            const fridayTotal = fridayOrders.reduce((acc, o) => acc + o.total, 0);
+            document.getElementById('todayTabFridayTotal').textContent = formatCurrency(fridayTotal);
+            document.getElementById('headerFridayTotal').textContent = formatCurrency(fridayTotal);
+
+            const groupedClients = groupOrdersByClient(fridayOrders);
+            const quickBalancesContainer = document.getElementById('todayQuickBalancesList');
+
+            if (groupedClients.length === 0) {
+                quickBalancesContainer.innerHTML = `
+                    <div class="py-8 px-4 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                        <p class="text-xs font-semibold text-slate-600">Sin saldos pendientes acumulados (Lunes a Viernes).</p>
+                        <p class="text-[11px] text-slate-400 mt-0.5">Aquí verás cuánto debe cada cliente conforme levantes sus pedidos.</p>
+                    </div>
+                `;
+            } else {
+                quickBalancesContainer.innerHTML = groupedClients.map(client => `
+                    <div class="p-3.5 rounded-xl border border-slate-200 bg-white hover:border-emerald-300 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="space-y-0.5">
+                            <div class="flex items-center gap-2">
+                                <span class="w-6 h-6 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center text-xs font-extrabold shrink-0">
+                                    ${client.displayName.charAt(0).toUpperCase()}
+                                </span>
+                                <span class="font-bold text-slate-900 text-sm">${client.displayName}</span>
+                                <span class="text-[11px] text-slate-400 font-medium">(${client.orders.length} ${client.orders.length === 1 ? 'día' : 'días'})</span>
+                            </div>
+                            <p class="text-xs text-slate-500 pl-8">
+                                Comida: <strong class="text-slate-700">${formatCurrency(client.totalFood)}</strong> • Refresco: <strong class="text-sky-600">${formatCurrency(client.totalDrink)}</strong>
+                            </p>
+                        </div>
+
+                        <div class="flex items-center justify-between sm:justify-end gap-2 pl-8 sm:pl-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+                            <div class="text-left sm:text-right mr-1">
+                                <span class="block text-[9px] uppercase font-bold text-emerald-700">Saldo Viernes</span>
+                                <span class="text-base font-extrabold text-emerald-600">${formatCurrency(client.grandTotal)}</span>
+                            </div>
+                            <button onclick="copyClientWhatsApp('${client.normKey}', 'lun-vie')" title="Copiar cobro WhatsApp"
+                                class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 border border-slate-200 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer">
+                                <i class="fa-brands fa-whatsapp text-emerald-600 text-sm"></i>
+                                <span class="hidden sm:inline">Cobrar</span>
+                            </button>
+                            <button onclick="settleClientAccount('${client.normKey}', '${client.displayName.replace(/'/g, "\\'")}', 'lun-vie')" title="Liquidar cuenta"
+                                class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-2xs transition flex items-center gap-1 cursor-pointer">
+                                <i class="fa-solid fa-check"></i>
+                                <span>Liquidar</span>
+                            </button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+        }
+
+        // ==========================================
+        // RENDERIZADO DE PESTAÑA 2: COBRO DEL VIERNES
+        // ==========================================
+        function renderKPIs() {
+            const fridayOrders = orders.filter(o => WORK_DAYS.includes(o.day));
+            const fridayTotal = fridayOrders.reduce((acc, o) => acc + o.total, 0);
+
+            const weekTotal = orders.reduce((acc, o) => acc + o.total, 0);
+            const foodTotal = orders.reduce((acc, o) => acc + o.foodPrice, 0);
+            const drinkTotal = orders.reduce((acc, o) => acc + o.drinkPrice, 0);
+
+            const uniqueClients = new Set(orders.map(o => normalizeClientKey(o.clientName)));
+
+            document.getElementById('kpiFridayTotal').textContent = formatCurrency(fridayTotal);
+            document.getElementById('kpiWeekTotal').textContent = formatCurrency(weekTotal);
+            document.getElementById('kpiOrdersCount').textContent = `${orders.length} ${orders.length === 1 ? 'pedido registrado' : 'pedidos registrados'}`;
+            document.getElementById('kpiFoodTotal').textContent = formatCurrency(foodTotal);
+            document.getElementById('kpiDrinkTotal').textContent = formatCurrency(drinkTotal);
+            document.getElementById('kpiClientsCount').textContent = uniqueClients.size;
+        }
+
+        function renderFridaySummary() {
+            const container = document.getElementById('clientsSummaryGrid');
+            const searchQuery = normalizeClientKey(document.getElementById('searchClientInput').value || '');
+
+            const allowedDays = weekScope === 'lun-vie' ? WORK_DAYS : DAYS_ORDER;
+            const filteredOrders = orders.filter(o => allowedDays.includes(o.day));
+            let groupedClients = groupOrdersByClient(filteredOrders);
+
+            if (searchQuery) {
+                groupedClients = groupedClients.filter(c => c.normKey.includes(searchQuery));
+            }
+
+            if (groupedClients.length === 0) {
+                container.innerHTML = `
+                    <div class="col-span-full py-12 px-4 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-300">
+                        <div class="w-14 h-14 rounded-full bg-slate-200/70 text-slate-400 flex items-center justify-center mx-auto mb-3 text-2xl">
+                            <i class="fa-solid fa-clipboard-list"></i>
+                        </div>
+                        <h4 class="text-base font-bold text-slate-700">No hay cuentas pendientes</h4>
+                        <p class="text-xs text-slate-500 max-w-sm mx-auto mt-1">
+                            Registra pedidos en la pestaña "Hoy y Saldos" para ver aquí la suma automática de cada cliente.
+                        </p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = groupedClients.map(client => {
+                const daysBadges = client.orders.map(o => {
+                    const shortDay = o.day.substring(0, 3);
+                    const drinkIcon = o.hasDrink && o.drinkPrice > 0 ? `<i class="fa-solid fa-glass-water text-sky-500 ml-1" title="Incluye refresco"></i>` : '';
+                    return `
+                        <div class="flex items-center justify-between text-xs py-1.5 px-2.5 rounded-lg bg-slate-50 border border-slate-100">
+                            <div class="truncate pr-2">
+                                <span class="font-bold text-slate-700">${shortDay}:</span>
+                                <span class="text-slate-600">${o.foodDesc}</span>
+                                ${drinkIcon}
+                            </div>
+                            <span class="font-semibold text-slate-800 shrink-0">${formatCurrency(o.total)}</span>
+                        </div>
+                    `;
+                }).join('');
+
+                return `
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-xs hover:shadow-md transition flex flex-col justify-between overflow-hidden">
+                        <div class="p-4 sm:p-5 space-y-3">
+                            <div class="flex items-start justify-between gap-2">
+                                <div>
+                                    <h4 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                                        <span class="w-7 h-7 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center text-xs font-extrabold">
+                                            ${client.displayName.charAt(0).toUpperCase()}
+                                        </span>
+                                        ${client.displayName}
+                                    </h4>
+                                    <span class="text-[11px] text-slate-400 font-medium">
+                                        ${client.orders.length} ${client.orders.length === 1 ? 'consumo' : 'consumos'} • Comida: ${formatCurrency(client.totalFood)} | Refresco: ${formatCurrency(client.totalDrink)}
+                                    </span>
+                                </div>
+                                <div class="text-right bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200/80">
+                                    <span class="block text-[10px] uppercase font-bold text-emerald-700 tracking-wider">Cobro Viernes</span>
+                                    <span class="text-lg font-extrabold text-emerald-600">${formatCurrency(client.grandTotal)}</span>
+                                </div>
+                            </div>
+
+                            <div class="space-y-1.5 max-h-44 overflow-y-auto pr-1">
+                                ${daysBadges}
+                            </div>
+                        </div>
+
+                        <div class="bg-slate-50 px-4 py-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                            <button onclick="copyClientWhatsApp('${client.normKey}')"
+                                class="flex-1 py-2 px-3 rounded-xl bg-white hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 border border-slate-200 hover:border-emerald-300 text-xs font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer">
+                                <i class="fa-brands fa-whatsapp text-emerald-600 text-sm"></i>
+                                <span>Copiar Cuenta</span>
+                            </button>
+                            <button onclick="settleClientAccount('${client.normKey}', '${client.displayName.replace(/'/g, "\\'")}')"
+                                class="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer">
+                                <i class="fa-solid fa-check"></i>
+                                <span>Liquidar / Pagado</span>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ==========================================
+        // RENDERIZADO DE PESTAÑA 3: HISTORIAL POR DÍA
+        // ==========================================
+        function renderDailyView() {
+            const tabsContainer = document.getElementById('dayTabsContainer');
+            const listContainer = document.getElementById('dailyOrdersList');
+            const badge = document.getElementById('dayTotalBadge');
+
+            tabsContainer.innerHTML = DAYS_ORDER.map(day => {
+                const count = orders.filter(o => o.day === day).length;
+                const isSelected = day === selectedHistoryDay;
+                const isWeekend = day === 'Sábado' || day === 'Domingo';
+
+                let classes = 'px-3.5 py-2 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer border ';
+                if (isSelected) {
+                    classes += 'bg-blue-600 text-white border-blue-600 shadow-xs';
+                } else if (isWeekend) {
+                    classes += 'bg-slate-100/70 text-slate-500 border-slate-200 hover:bg-slate-200/70';
+                } else {
+                    classes += 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50';
+                }
+
+                return `
+                    <button onclick="selectHistoryDay('${day}')" class="${classes}">
+                        <span>${day}</span>
+                        ${count > 0 ? `<span class="px-1.5 py-0.2 rounded-full text-[10px] ${isSelected ? 'bg-white/20 text-white' : 'bg-blue-100 text-blue-700'}">${count}</span>` : ''}
+                    </button>
+                `;
+            }).join('');
+
+            const dayOrders = orders.filter(o => o.day === selectedHistoryDay);
+            const dayTotal = dayOrders.reduce((acc, o) => acc + o.total, 0);
+            badge.textContent = `Total ${selectedHistoryDay}: ${formatCurrency(dayTotal)}`;
+
+            if (dayOrders.length === 0) {
+                listContainer.innerHTML = `
+                    <div class="py-10 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                        <p class="text-sm font-medium text-slate-600">No hay pedidos registrados el día <strong>${selectedHistoryDay}</strong>.</p>
+                        <p class="text-xs text-slate-400 mt-1">Usa la pestaña "Hoy y Saldos" para agregar un pedido a este día.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            listContainer.innerHTML = dayOrders.map(order => `
+                <div class="p-4 rounded-xl border border-slate-200 bg-white hover:border-blue-300 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="space-y-1">
+                        <div class="flex items-center gap-2">
+                            <span class="font-bold text-slate-900 text-sm">${order.clientName}</span>
+                            <span class="text-[11px] px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-medium">${order.day}</span>
+                        </div>
+                        <p class="text-sm text-slate-700">
+                            <i class="fa-solid fa-bowl-food text-slate-400 mr-1"></i> ${order.foodDesc}
+                            <span class="font-semibold text-slate-800">(${formatCurrency(order.foodPrice)})</span>
+                            ${order.hasDrink && order.drinkPrice > 0
+                                ? `<span class="inline-flex items-center gap-1 ml-2 text-xs font-medium text-sky-700 bg-sky-50 px-2 py-0.5 rounded-md border border-sky-200/70">
+                                     <i class="fa-solid fa-glass-water"></i> Refresco ${formatCurrency(order.drinkPrice)}
+                                   </span>`
+                                : `<span class="ml-2 text-xs text-slate-400 italic">Sin refresco</span>`
+                            }
+                        </p>
+                    </div>
+
+                    <div class="flex items-center justify-between sm:justify-end gap-4 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+                        <div class="text-left sm:text-right">
+                            <span class="block text-[10px] uppercase text-slate-400 font-semibold">Total</span>
+                            <span class="text-base font-extrabold text-slate-900">${formatCurrency(order.total)}</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <button onclick="openEditModal('${order.id}')" title="Editar pedido"
+                                class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-blue-100 text-slate-600 hover:text-blue-700 flex items-center justify-center transition cursor-pointer">
+                                <i class="fa-solid fa-pen text-xs"></i>
+                            </button>
+                            <button onclick="deleteOrder('${order.id}')" title="Eliminar pedido"
+                                class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-700 flex items-center justify-center transition cursor-pointer">
+                                <i class="fa-solid fa-trash text-xs"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function renderAll() {
+            updateDatalist();
+            renderTodayTab();
+            renderKPIs();
+            renderFridaySummary();
+            renderDailyView();
+        }
+
+        // ==========================================
+        // INICIALIZACIÓN AL CARGAR LA PÁGINA
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            loadData();
+            updateHeaderAndTodayBanner();
+            const today = getTodayDayName();
+            document.getElementById('orderDay').value = today;
+            selectedHistoryDay = today;
+            updateLiveFormTotal();
+            renderAll();
+            switchMainTab('today');
+        });
+    </script>
+</body>
+</html>
